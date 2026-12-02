@@ -92,6 +92,7 @@ private final class ItemNode: ASDisplayNode {
     
     private var theme: PresentationTheme?
     private var currentTitle: (ChatFolderTitle, ChatFolderTitle)?
+    private var currentAyuColor: Int32?
     
     private var pointerInteraction: PointerInteraction?
     
@@ -206,7 +207,7 @@ private final class ItemNode: ASDisplayNode {
         self.pressed(self.isDisabled)
     }
     
-    func updateText(strings: PresentationStrings, title: ChatFolderTitle, shortTitle: ChatFolderTitle, unreadCount: Int, unreadHasUnmuted: Bool, isNoFilter: Bool, selectionFraction: CGFloat, isEditing: Bool, isReordering: Bool, canReorderAllChats: Bool, isDisabled: Bool, presentationData: PresentationData, transition: ContainedViewLayoutTransition) {
+    func updateText(strings: PresentationStrings, title: ChatFolderTitle, shortTitle: ChatFolderTitle, unreadCount: Int, unreadHasUnmuted: Bool, isNoFilter: Bool, selectionFraction: CGFloat, isEditing: Bool, isReordering: Bool, canReorderAllChats: Bool, isDisabled: Bool, ayuColor: Int32?, presentationData: PresentationData, transition: ContainedViewLayoutTransition) {
         self.isEditing = isEditing
         self.isDisabled = isDisabled
         
@@ -301,12 +302,20 @@ private final class ItemNode: ASDisplayNode {
         self.shortTitleNode.visibility = title.enableAnimations
         self.shortTitleActiveNode.visibility = title.enableAnimations
         
-        if themeUpdated || titleUpdated {
-            self.titleNode.attributedText = title.attributedString(font: Font.medium(14.0), textColor: presentationData.theme.chat.inputPanel.panelControlColor)
-            self.titleActiveNode.attributedText = title.attributedString(font: Font.medium(14.0), textColor: presentationData.theme.chat.inputPanel.panelControlColor)
+        let ayuColorUpdated = self.currentAyuColor != ayuColor
+        self.currentAyuColor = ayuColor
+        let titleColor: UIColor
+        if let color = ayuColor {
+            titleColor = UIColor(red: CGFloat((color >> 16) & 255) / 255.0, green: CGFloat((color >> 8) & 255) / 255.0, blue: CGFloat(color & 255) / 255.0, alpha: 1.0)
+        } else {
+            titleColor = presentationData.theme.chat.inputPanel.panelControlColor
+        }
+        if themeUpdated || titleUpdated || ayuColorUpdated {
+            self.titleNode.attributedText = title.attributedString(font: Font.medium(14.0), textColor: titleColor)
+            self.titleActiveNode.attributedText = title.attributedString(font: Font.medium(14.0), textColor: titleColor)
             
-            self.shortTitleNode.attributedText = shortTitle.attributedString(font: Font.medium(14.0), textColor: presentationData.theme.chat.inputPanel.panelControlColor)
-            self.shortTitleActiveNode.attributedText = shortTitle.attributedString(font: Font.medium(14.0), textColor: presentationData.theme.chat.inputPanel.panelControlColor)
+            self.shortTitleNode.attributedText = shortTitle.attributedString(font: Font.medium(14.0), textColor: titleColor)
+            self.shortTitleActiveNode.attributedText = shortTitle.attributedString(font: Font.medium(14.0), textColor: titleColor)
         }
         
         if unreadCount != 0 {
@@ -507,6 +516,7 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
     public var contextGesture: ((Int32?, ContextExtractedContentContainingNode, ContextGesture, Bool) -> Void)?
     public var presentPremiumTip: (() -> Void)?
     
+    private var ayuColorObserver: NSObjectProtocol?
     private var reorderingGesture: ReorderingGestureRecognizer?
     private var reorderingItem: ChatListFilterTabEntryId?
     private var reorderingItemPosition: (initial: CGFloat, offset: CGFloat)?
@@ -517,6 +527,12 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
     
     private var currentParams: (size: CGSize, sideInset: CGFloat, filters: [ChatListFilterTabEntry], selectedFilter: ChatListFilterTabEntryId?, isReordering: Bool, isEditing: Bool, canReorderAllChats: Bool, filtersLimit: Int32?, transitionFraction: CGFloat, presentationData: PresentationData)?
     
+    deinit {
+        if let observer = self.ayuColorObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
     public var reorderedFilterIds: [Int32]? {
         return self.reorderedItemIds.flatMap {
             $0.compactMap {
@@ -570,7 +586,12 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
         }
         
         super.init()
-        
+
+        self.ayuColorObserver = NotificationCenter.default.addObserver(forName: SGSimpleSettings.ayuFolderColorsChanged, object: nil, queue: .main, using: { [weak self] _ in
+            guard let self, let (size, sideInset, filters, selectedFilter, isReordering, isEditing, canReorderAllChats, filtersLimit, transitionFraction, presentationData) = self.currentParams else { return }
+            self.update(size: size, sideInset: sideInset, filters: filters, selectedFilter: selectedFilter, isReordering: isReordering, isEditing: isEditing, canReorderAllChats: canReorderAllChats, filtersLimit: filtersLimit, transitionFraction: transitionFraction, presentationData: presentationData, transition: .immediate)
+        })
+
         self.view.addSubview(self.backgroundContainerView)
         
         self.scrollNode.view.showsHorizontalScrollIndicator = false
@@ -851,7 +872,15 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
                 selectionFraction = 0.0
             }
             
-            itemNode.updateText(strings: presentationData.strings, title: filter.title(strings: presentationData.strings), shortTitle: filter.shortTitle(strings: presentationData.strings), unreadCount: unreadCount, unreadHasUnmuted: unreadHasUnmuted, isNoFilter: isNoFilter, selectionFraction: selectionFraction, isEditing: isEditing, isReordering: isReordering, canReorderAllChats: canReorderAllChats, isDisabled: isDisabled, presentationData: presentationData, transition: itemNodeTransition)
+            let ayuColor: Int32?
+            switch filter.id {
+            case .all:
+                ayuColor = nil
+            case let .filter(id):
+                let key = SGSimpleSettings.shared.ayuFolderColorKey(accountId: self.context.account.peerId.toInt64(), folderId: id)
+                ayuColor = SGSimpleSettings.shared.ayuFolderColors[key]
+            }
+            itemNode.updateText(strings: presentationData.strings, title: filter.title(strings: presentationData.strings), shortTitle: filter.shortTitle(strings: presentationData.strings), unreadCount: unreadCount, unreadHasUnmuted: unreadHasUnmuted, isNoFilter: isNoFilter, selectionFraction: selectionFraction, isEditing: isEditing, isReordering: isReordering, canReorderAllChats: canReorderAllChats, isDisabled: isDisabled, ayuColor: ayuColor, presentationData: presentationData, transition: itemNodeTransition)
         }
         var removeKeys: [ChatListFilterTabEntryId] = []
         for (id, _) in self.itemNodes {

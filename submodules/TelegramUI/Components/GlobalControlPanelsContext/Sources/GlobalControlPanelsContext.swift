@@ -1,4 +1,5 @@
 import Foundation
+import SGSimpleSettings
 import UIKit
 import SwiftSignalKit
 import TelegramCore
@@ -8,6 +9,24 @@ import TelegramUIPreferences
 import TelegramCallsUI
 import Display
 import UndoUI
+
+// MARK: Swiftgram Mod — observe the in-app UI-only preference.
+private func sgLocalPremiumUISignal() -> Signal<Bool, NoError> {
+    return Signal { subscriber in
+        let observer = NotificationCenter.default.addObserver(
+            forName: SGSimpleSettings.localPremiumUIChanged,
+            object: nil,
+            queue: nil
+        ) { _ in
+            // Promotions are a preference, not an entitlement: only the local flag applies.
+            subscriber.putNext(SGSimpleSettings.shared.allowsLocalPremiumUI(serverPremium: false))
+        }
+        subscriber.putNext(SGSimpleSettings.shared.allowsLocalPremiumUI(serverPremium: false))
+        return ActionDisposable {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    } |> distinctUntilChanged
+}
 
 public final class GlobalControlPanelsContext {
     public final class MediaPlayback: Equatable {
@@ -351,9 +370,10 @@ public final class GlobalControlPanelsContext {
                     ),
                     context.account.stateManager.contactBirthdays,
                     starsSubscriptionsContextPromise.get(),
-                    accountFreezeConfiguration
+                    accountFreezeConfiguration,
+                    sgLocalPremiumUISignal()
                 )
-                |> mapToSignal { sgSuggestionsData, suggestions, dismissedSuggestions, needsPasswordSetup, newSessionReviews, newBotConnectionReviews, data, birthdays, starsSubscriptionsContext, accountFreezeConfiguration -> Signal<ChatListNotice?, NoError> in // MARK: Swiftgram
+                |> mapToSignal { sgSuggestionsData, suggestions, dismissedSuggestions, needsPasswordSetup, newSessionReviews, newBotConnectionReviews, data, birthdays, starsSubscriptionsContext, accountFreezeConfiguration, hidePremiumUpsells -> Signal<ChatListNotice?, NoError> in // MARK: Swiftgram
                     let (accountPeer, birthday) = data
                     
 
@@ -426,7 +446,9 @@ public final class GlobalControlPanelsContext {
                     } else if suggestions.contains(.xmasPremiumGift) {
                         if ({ return true }()) { return .single(nil) } // MARK: Swiftgram
                         return .single(.xmasPremiumGift)
-                    } else if suggestions.contains(.annualPremium) || suggestions.contains(.upgradePremium) || suggestions.contains(.restorePremium), let inAppPurchaseManager = context.inAppPurchaseManager {
+                    // MARK: Swiftgram Mod — local preference; check Telegram API terms.
+                    // Premium subscription suggestions are not channel sponsored messages.
+                    } else if !hidePremiumUpsells && (suggestions.contains(.annualPremium) || suggestions.contains(.upgradePremium) || suggestions.contains(.restorePremium)), let inAppPurchaseManager = context.inAppPurchaseManager {
                         if ({ return true }()) { return .single(nil) } // MARK: Swiftgram
                         return inAppPurchaseManager.availableProducts
                         |> map { products -> ChatListNotice? in

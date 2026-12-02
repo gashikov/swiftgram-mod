@@ -102,6 +102,7 @@ public class SGSimpleSettings {
         case bottomTabStyle
         case rememberLastFolder
         case lastAccountFolders
+        case ayuFolderColors
         case localDNSForProxyHost
         case sendLargePhotos
         case outgoingPhotoQuality
@@ -192,6 +193,7 @@ public class SGSimpleSettings {
         case saveEditHistory
         case bypassIOSRestrictions
         case hideSponsoredMessages
+        case newLocalPremiumUI
         case hideBlockedUsers
     }
     
@@ -278,6 +280,7 @@ public class SGSimpleSettings {
         Keys.rememberLastFolder.rawValue: false,
         Keys.bottomTabStyle.rawValue: BottomTabStyleValues.telegram.rawValue,
         Keys.lastAccountFolders.rawValue: [:],
+        Keys.ayuFolderColors.rawValue: [:],
         Keys.localDNSForProxyHost.rawValue: false,
         Keys.sendLargePhotos.rawValue: false,
         Keys.outgoingPhotoQuality.rawValue: 70,
@@ -369,6 +372,7 @@ public class SGSimpleSettings {
         Keys.saveEditHistory.rawValue: true,
         Keys.bypassIOSRestrictions.rawValue: false,
         Keys.hideSponsoredMessages.rawValue: false,
+        Keys.newLocalPremiumUI.rawValue: false,
         Keys.hideBlockedUsers.rawValue: true,
         Keys.showRepostToStoryV2.rawValue: true,
         Keys.hideAccountInNotifications.rawValue: false,
@@ -405,6 +409,17 @@ public class SGSimpleSettings {
     }
     
     public var lastAccountFolders = UserDefaultsBackedDictionary<String, Int32>(userDefaultsKey: Keys.lastAccountFolders.rawValue, threadSafe: false)
+
+    // Local UI overrides only; never written to ChatListFilterData.
+    public static let ayuFolderColorsChanged = Notification.Name("AyuFolderColorsChanged")
+    public var ayuFolderColors = UserDefaultsBackedDictionary<String, Int32>(userDefaultsKey: Keys.ayuFolderColors.rawValue, threadSafe: false)
+    public func ayuFolderColorKey(accountId: Int64, folderId: Int32) -> String {
+        return "\(accountId):\(folderId)"
+    }
+    public func setAyuFolderColor(accountId: Int64, folderId: Int32, color: Int32?) {
+        self.ayuFolderColors[self.ayuFolderColorKey(accountId: accountId, folderId: folderId)] = color
+        NotificationCenter.default.post(name: SGSimpleSettings.ayuFolderColorsChanged, object: nil)
+    }
     
     @UserDefault(key: Keys.localDNSForProxyHost.rawValue)
     public var localDNSForProxyHost: Bool
@@ -619,6 +634,22 @@ public class SGSimpleSettings {
 
     @UserDefault(key: Keys.hideSponsoredMessages.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     public var hideSponsoredMessages: Bool
+
+    // UI-only capability: never use this to authorize network requests or mutate a peer.
+    public static let localPremiumUIChanged = Notification.Name("SGLocalPremiumUIChanged")
+
+    @UserDefault(key: Keys.newLocalPremiumUI.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
+    public var newLocalPremiumUI: Bool {
+        didSet {
+            if oldValue != newLocalPremiumUI {
+                NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+            }
+        }
+    }
+
+    public func allowsLocalPremiumUI(serverPremium: Bool) -> Bool {
+        return serverPremium || newLocalPremiumUI
+    }
 
     @UserDefault(key: Keys.hideBlockedUsers.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     public var hideBlockedUsers: Bool

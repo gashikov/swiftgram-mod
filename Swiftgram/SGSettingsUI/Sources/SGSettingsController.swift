@@ -119,6 +119,7 @@ private enum SGBoolSetting: String {
     case saveEditHistory
     case bypassIOSRestrictions
     case hideSponsoredMessages
+    case newLocalPremiumUI
     case ghostModeAll
     case hideBlockedUsers
 }
@@ -370,6 +371,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideSponsored.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .hideBlockedUsers, value: SGSimpleSettings.shared.hideBlockedUsers, text: i18n("Settings.Mod.HideBlocked", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .mod, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
     let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
@@ -607,6 +610,10 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             SGSimpleSettings.shared.bypassIOSRestrictions = value
         case .hideSponsoredMessages:
             SGSimpleSettings.shared.hideSponsoredMessages = value
+        case .newLocalPremiumUI:
+            SGSimpleSettings.shared.newLocalPremiumUI = value
+            SGSimpleSettings.shared.synchronizeShared()
+            simplePromise.set(true)
         case .hideBlockedUsers:
             SGSimpleSettings.shared.hideBlockedUsers = value
         case .ghostModeAll:
