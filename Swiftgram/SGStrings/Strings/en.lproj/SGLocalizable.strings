@@ -351,7 +351,7 @@
 "Settings.Mod.HideBlocked" = "Hide Blocked Users in Groups";
 "Settings.Mod.HideBlocked.Notice" = "Messages from people you've blocked are left out of group chats and comments. Private chats with them keep their history. Reopen a chat to apply.";
 "DeletedLog.Title" = "Deleted Messages Log";
-"DeletedLog.Info" = "Messages that others deleted, kept by Keep Deleted Messages, newest first. Tap one to open it in its chat. The log keeps the last 2,000.";
+"DeletedLog.Info" = "Local snapshots of deleted messages, newest first. Clearing a chat may keep text and media type only, not media files; the original message may no longer open. At most 2,000 entries are kept.";
 "DeletedLog.Empty" = "No deleted messages yet.";
 "DeletedLog.UnknownChat" = "Unknown chat";
 "DeletedLog.NoText" = "(no text)";
@@ -387,3 +387,11 @@
 "Nexgram.LocalAppearance.NameColor" = "Local name color";
 "Nexgram.LocalAppearance.ResetNameColor" = "Use server name color";
 "Nexgram.Advanced.Title" = "Additional features";
+
+"Nexgram.LocalPhone.Title" = "Local profile number";
+"Nexgram.LocalPhone.Notice" = "Display only on this iPhone. Your login and recovery number is unchanged.";
+"Nexgram.LocalPhone.Server" = "As in Telegram";
+"Nexgram.LocalPhone.Save" = "Save +888";
+"Nexgram.LocalPhone.InvalidTitle" = "Invalid number";
+"Nexgram.LocalPhone.Invalid" = "Enter a complete number beginning with +888, with up to 15 digits.";
+"Nexgram.LocalPhone.TapNotice" = "This number is visible only to you on this iPhone.";

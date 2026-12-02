@@ -148,6 +148,7 @@ private enum SGSliderSetting: String {
 private enum SGDisclosureLink: String {
     case contentSettings
     case languageSettings
+    case localPhoneNumber
     case localAdvancedFeatures
     case localEmojiStatus
     case resetLocalEmojiStatus
@@ -360,6 +361,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     
     // MARK: Swiftgram Mod
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Header", lang), badge: nil))
+    entries.append(.disclosure(id: id.count, section: .mod, link: .localPhoneNumber, text: i18n("Nexgram.LocalPhone.Title", lang)))
+    entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalPhone.Notice", lang)))
     entries.append(.disclosure(id: id.count, section: .mod, link: .localAdvancedFeatures, text: i18n("Nexgram.Advanced.Title", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
@@ -405,6 +408,7 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var pushControllerImpl: ((ViewController) -> Void)?
     var localPickerSourceView: (() -> UIView?)?
+    var presentLocalPhoneInput: (() -> Void)?
 //    var getRootControllerImpl: (() -> UIViewController?)?
 //    var getNavigationControllerImpl: (() -> NavigationController?)?
     var askForRestart: (() -> Void)?
@@ -831,6 +835,8 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             case .languageSettings:
                 pushControllerImpl?(context.sharedContext.makeLocalizationListController(context: context))
             // MARK: Swiftgram Mod
+            case .localPhoneNumber:
+                presentLocalPhoneInput?()
             case .deletedMessagesLog:
                 pushControllerImpl?(sgDeletedMessagesLogController(context: context))
             case .localAdvancedFeatures:
@@ -963,6 +969,36 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
     }
     
     let controller = ItemListController(context: context, state: signal)
+    presentLocalPhoneInput = { [weak controller, weak context] in
+        guard let controller, let context else { return }
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let lang = presentationData.strings.baseLanguageCode
+        let accountId = context.account.peerId.toInt64()
+        let alert = UIAlertController(title: i18n("Nexgram.LocalPhone.Title", lang), message: i18n("Nexgram.LocalPhone.Notice", lang), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.keyboardType = .phonePad
+            field.placeholder = "+888"
+            field.text = SGSimpleSettings.shared.nexLocalPhone(accountId: accountId) ?? "+888"
+        }
+        alert.addAction(UIAlertAction(title: presentationData.strings.Common_Cancel, style: .cancel))
+        alert.addAction(UIAlertAction(title: i18n("Nexgram.LocalPhone.Server", lang), style: .default, handler: { _ in
+            SGSimpleSettings.shared.setNexLocalPhone(nil, accountId: accountId)
+            simplePromise.set(true)
+        }))
+        alert.addAction(UIAlertAction(title: i18n("Nexgram.LocalPhone.Save", lang), style: .default, handler: { [weak alert, weak controller, weak context] _ in
+            guard let controller, let context else { return }
+            let value = alert?.textFields?.first?.text ?? ""
+            if SGSimpleSettings.shared.setNexLocalPhone(value, accountId: accountId) {
+                simplePromise.set(true)
+            } else {
+                let current = context.sharedContext.currentPresentationData.with { $0 }
+                let error = UIAlertController(title: i18n("Nexgram.LocalPhone.InvalidTitle", current.strings.baseLanguageCode), message: i18n("Nexgram.LocalPhone.Invalid", current.strings.baseLanguageCode), preferredStyle: .alert)
+                error.addAction(UIAlertAction(title: current.strings.Common_OK, style: .default))
+                controller.present(error, animated: true)
+            }
+        }))
+        controller.present(alert, animated: true)
+    }
     localPickerSourceView = { [weak controller] in controller?.view }
     presentControllerImpl = { [weak controller] c, a in
         controller?.present(c, in: .window(.root), with: a)

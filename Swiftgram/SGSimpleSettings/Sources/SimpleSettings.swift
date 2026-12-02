@@ -635,6 +635,31 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.hideSponsoredMessages.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     public var hideSponsoredMessages: Bool
 
+    // Display preference only. Never use this number for authentication, sharing or account mutations.
+    private func nexLocalPhoneKey(accountId: Int64) -> String {
+        return "nexgram.localPhone.\(accountId)"
+    }
+
+    public func nexLocalPhone(accountId: Int64) -> String? {
+        return UserDefaults.standard.string(forKey: nexLocalPhoneKey(accountId: accountId))
+    }
+
+    @discardableResult
+    public func setNexLocalPhone(_ input: String?, accountId: Int64) -> Bool {
+        let key = nexLocalPhoneKey(accountId: accountId)
+        guard let input else {
+            UserDefaults.standard.removeObject(forKey: key)
+            return true
+        }
+        let allowed = CharacterSet(charactersIn: "+0123456789 ()-")
+        guard input.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
+        let compact = input.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+        guard compact.hasPrefix("+888"), compact.count >= 5, compact.count <= 16,
+              compact.dropFirst().allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return false }
+        UserDefaults.standard.set(compact, forKey: key)
+        return true
+    }
+
     // These keys are private to this installation and partitioned by account id.
     // They are display preferences, not Telegram entitlement or server profile fields.
     private func localAppearanceKey(_ field: String, accountId: Int64) -> String {

@@ -122,6 +122,49 @@ func sgAddDeletedMessagesLogEntry(transaction: Transaction, message: Message, de
     }
 }
 
+// Save only a bounded text snapshot before an explicit local clear. This does
+// not keep media bytes and must not interfere with Telegram's clear operation.
+// Secret chats, timed messages and non-cloud namespaces are deliberately out
+// of scope. The Postbox ordered list belongs to the current account.
+func sgSnapshotBeforeExplicitHistoryClear(
+    transaction: Transaction,
+    peerId: PeerId,
+    threadId: Int64?,
+    minTimestamp: Int32?,
+    maxTimestamp: Int32?
+) {
+    guard peerId.namespace == Namespaces.Peer.CloudUser
+        || peerId.namespace == Namespaces.Peer.CloudGroup
+        || peerId.namespace == Namespaces.Peer.CloudChannel else {
+        return
+    }
+    var messages: [Message] = []
+    transaction.withAllMessages(peerId: peerId, namespace: Namespaces.Message.Cloud, reversed: true, { message in
+        if let threadId, message.threadId != threadId {
+            return true
+        }
+        if let minTimestamp, message.timestamp < minTimestamp {
+            return true
+        }
+        if let maxTimestamp, message.timestamp > maxTimestamp {
+            return true
+        }
+        if message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute }) {
+            return true
+        }
+        if message.media.contains(where: { $0 is TelegramMediaAction }) {
+            return true
+        }
+        messages.append(message)
+        return messages.count < sgDeletedMessagesLogMaxCount
+    })
+    let timestamp = Int32(clamping: Int(Date().timeIntervalSince1970))
+    // Items are inserted at the front; process oldest first to keep newest first.
+    for message in messages.reversed() {
+        sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp)
+    }
+}
+
 /// The log, newest first, with each entry's chat and author resolved. Updates live.
 public func sgDeletedMessagesLog(account: Account) -> Signal<[SGDeletedMessageLogItem], NoError> {
     let postbox = account.postbox

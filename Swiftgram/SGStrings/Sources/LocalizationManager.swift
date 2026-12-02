@@ -108,7 +108,9 @@ public class SGLocalizationManager {
             sanitizedLocale = String(locale.dropLast(rawSuffix.count))
         }
 
-        if sanitizedLocale == "pt-br" {
+        if sanitizedLocale.lowercased() == "ru" || sanitizedLocale.lowercased().hasPrefix("ru-") {
+            sanitizedLocale = "ru"
+        } else if sanitizedLocale == "pt-br" {
             sanitizedLocale = "pt"
         } else if sanitizedLocale == "nb" {
             sanitizedLocale = "no"
@@ -118,6 +120,11 @@ public class SGLocalizationManager {
     }
 
     private func findLocalizedString(forKey key: String, inLocale locale: String) -> String? {
+        // Keep Nexgram's bundled Russian translations ahead of upstream web strings.
+        // Other locales retain the original web-first behaviour.
+        if locale == "ru", let string = self.localizations[locale]?[key], !string.isEmpty {
+            return string
+        }
         if let string = self.webLocalizations[locale]?[key], !string.isEmpty {
             return string
         }
