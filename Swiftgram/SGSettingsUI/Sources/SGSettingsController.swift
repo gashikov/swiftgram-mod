@@ -22,6 +22,8 @@ import AppBundle
 import WebKit
 import PeerNameColorScreen
 import UndoUI
+import EntityKeyboard
+import EmojiStatusSelectionComponent
 
 
 private enum SGControllerSection: Int32, SGItemListSection {
@@ -146,6 +148,11 @@ private enum SGSliderSetting: String {
 private enum SGDisclosureLink: String {
     case contentSettings
     case languageSettings
+    case localAdvancedFeatures
+    case localEmojiStatus
+    case resetLocalEmojiStatus
+    case localProfileColor
+    case localNameColor
     case deletedMessagesLog // MARK: Swiftgram Mod
 }
 
@@ -353,6 +360,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     
     // MARK: Swiftgram Mod
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Header", lang), badge: nil))
+    entries.append(.disclosure(id: id.count, section: .mod, link: .localAdvancedFeatures, text: i18n("Nexgram.Advanced.Title", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
     entries.append(.disclosure(id: id.count, section: .mod, link: .deletedMessagesLog, text: i18n("DeletedLog.Title", lang)))
@@ -373,6 +381,13 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
+    if SGSimpleSettings.shared.newLocalPremiumUI {
+        entries.append(.disclosure(id: id.count, section: .mod, link: .localEmojiStatus, text: i18n("Nexgram.LocalAppearance.Emoji", lang)))
+        entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalEmojiStatus, text: i18n("Nexgram.LocalAppearance.ResetEmoji", lang)))
+        entries.append(.disclosure(id: id.count, section: .mod, link: .localProfileColor, text: i18n("Nexgram.LocalAppearance.ProfileColor", lang)))
+        entries.append(.disclosure(id: id.count, section: .mod, link: .localNameColor, text: i18n("Nexgram.LocalAppearance.NameColor", lang)))
+        entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalAppearance.Notice", lang)))
+    }
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
     let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
@@ -389,6 +404,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
 public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int? = nil*/) -> ViewController {
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var pushControllerImpl: ((ViewController) -> Void)?
+    var localPickerSourceView: (() -> UIView?)?
 //    var getRootControllerImpl: (() -> UIViewController?)?
 //    var getNavigationControllerImpl: (() -> NavigationController?)?
     var askForRestart: (() -> Void)?
@@ -817,6 +833,81 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             // MARK: Swiftgram Mod
             case .deletedMessagesLog:
                 pushControllerImpl?(sgDeletedMessagesLogController(context: context))
+            case .localAdvancedFeatures:
+                pushControllerImpl?(context.sharedContext.makeSGProController(context: context))
+            case .resetLocalEmojiStatus:
+                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                SGSimpleSettings.shared.setLocalEmojiStatus(nil, accountId: context.account.peerId.toInt64())
+                simplePromise.set(true)
+            case .localEmojiStatus:
+                guard SGSimpleSettings.shared.newLocalPremiumUI, let sourceView = localPickerSourceView?() else { return }
+                let accountId = context.account.peerId.toInt64()
+                let current = SGSimpleSettings.shared.localEmojiStatus(accountId: accountId)
+                var selectedItems = Set<EngineMedia.Id>()
+                if let current {
+                    selectedItems.insert(EngineMedia.Id(namespace: Namespaces.Media.CloudFile, id: current))
+                }
+                let picker = EmojiStatusSelectionController(
+                    context: context,
+                    mode: .customStatusSelection(completion: { _, _ in }),
+                    sourceView: sourceView,
+                    emojiContent: EmojiPagerContentComponent.emojiInputData(
+                        context: context,
+                        animationCache: context.animationCache,
+                        animationRenderer: context.animationRenderer,
+                        isStandalone: false,
+                        subject: .channelStatus,
+                        hasTrending: false,
+                        topReactionItems: [],
+                        areUnicodeEmojiEnabled: false,
+                        areCustomEmojiEnabled: true,
+                        chatPeerId: context.account.peerId,
+                        selectedItems: selectedItems,
+                        topStatusTitle: nil
+                    ),
+                    currentSelection: current,
+                    destinationItemView: { nil },
+                    localSelection: { file in
+                        guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                        SGSimpleSettings.shared.setLocalEmojiStatus(file.fileId.id, accountId: accountId)
+                        simplePromise.set(true)
+                    }
+                )
+                presentControllerImpl?(picker, nil)
+            case .localProfileColor, .localNameColor:
+                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                let isNameColor = link == .localNameColor
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let lang = presentationData.strings.baseLanguageCode
+                let sheet = ActionSheetController(presentationData: presentationData)
+                let accountId = context.account.peerId.toInt64()
+                var items: [ActionSheetItem] = []
+                let keys = ["red", "orange", "violet", "green", "cyan", "blue", "pink"]
+                for (index, key) in keys.enumerated() {
+                    items.append(ActionSheetButtonItem(title: i18n("Nexgram.LocalAppearance.Color.\(key)", lang), color: .accent, action: { [weak sheet] in
+                        sheet?.dismissAnimated()
+                        guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                        if isNameColor {
+                            SGSimpleSettings.shared.setLocalNameColor(Int32(index), accountId: accountId)
+                        } else {
+                            SGSimpleSettings.shared.setLocalProfileColor(Int32(index), accountId: accountId)
+                        }
+                        simplePromise.set(true)
+                    }))
+                }
+                items.append(ActionSheetButtonItem(title: i18n(isNameColor ? "Nexgram.LocalAppearance.ResetNameColor" : "Nexgram.LocalAppearance.ResetColor", lang), color: .destructive, action: { [weak sheet] in
+                    sheet?.dismissAnimated()
+                    if isNameColor {
+                        SGSimpleSettings.shared.setLocalNameColor(nil, accountId: accountId)
+                    } else {
+                        SGSimpleSettings.shared.setLocalProfileColor(nil, accountId: accountId)
+                    }
+                    simplePromise.set(true)
+                }))
+                sheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
+                    ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak sheet] in sheet?.dismissAnimated() })
+                ])])
+                presentControllerImpl?(sheet, ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
             case .contentSettings:
                 let _ = (getSGSettingsURL(context: context) |> deliverOnMainQueue).start(next: { [weak context] url in
                     guard let strongContext = context else {
@@ -852,7 +943,7 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
         
         let entries = SGControllerEntries(presentationData: presentationData, callListSettings: callListSettings, experimentalUISettings: experimentalUISettings, appConfiguration: appConfiguration, nameColors: PeerNameColors.with(availableReplyColors: availableReplyColors, availableProfileColors: availableProfileColors), state: state)
         
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Swiftgram"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Nexgram"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         
         // TODO(swiftgram): focusOnItemTag support
         /* var index = 0
@@ -872,6 +963,7 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
     }
     
     let controller = ItemListController(context: context, state: signal)
+    localPickerSourceView = { [weak controller] in controller?.view }
     presentControllerImpl = { [weak controller] c, a in
         controller?.present(c, in: .window(.root), with: a)
     }

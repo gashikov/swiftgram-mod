@@ -26,7 +26,7 @@
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Hide \"%@\"";
 "Settings.Folders.RememberLast" = "Open Last Folder";
-"Settings.Folders.RememberLast.Notice" = "AyuGram will open the last used folder when you restart the app or switch accounts.";
+"Settings.Folders.RememberLast.Notice" = "Nexgram will open the last used folder when you restart the app or switch accounts.";
 
 "Settings.Folders.CompactNames" = "Smaller spacing";
 "Settings.Folders.AllChatsTitle" = "\"All Chats\" title";
@@ -57,7 +57,7 @@
 /* Do not translate */
 "Settings.Translation.Backend.gtranslate" = "GTranslate";
 "Settings.Translation.Backend.system" = "System";
-"Settings.Translation.Backend.Notice" = "AyuGram will fallback to %@ if selected translation service is not available.";
+"Settings.Translation.Backend.Notice" = "Nexgram will fallback to %@ if selected translation service is not available.";
 
 "Settings.Transcription.Header" = "VOICE-TO-TEXT";
 "Settings.Transcription.Backend" = "Service";
@@ -65,7 +65,7 @@
 "Settings.Transcription.Backend.default" = "Telegram";
 /* Do not translate */
 "Settings.Transcription.Backend.apple" = "Apple";
-"Settings.Transcription.Backend.Notice" = "AyuGram will fallback to %@ if selected transcription service is not available.";
+"Settings.Transcription.Backend.Notice" = "Nexgram will fallback to %@ if selected transcription service is not available.";
 
 "Stories.Warning.Author" = "Author";
 "Stories.Warning.ViewStory" = "View Story?";
@@ -114,7 +114,7 @@
 "Common.RestartRequired" = "Restart required";
 "Common.RestartNow" = "Restart Now";
 "Common.OpenTelegram" = "Open Telegram";
-"Common.UseTelegramForPremium" = "Please note that to get Telegram Premium, you must use the official Telegram app. Once you have obtained Telegram Premium, all its features will become available in AyuGram.";
+"Common.UseTelegramForPremium" = "Please note that to get Telegram Premium, you must use the official Telegram app. Once you have obtained Telegram Premium, all its features will become available in Nexgram.";
 "Common.UpdateOS" = "iOS update required";
 "Common.KnowWhatYouDo" = "Please, change these settings only if you know what they do.";
 
@@ -130,7 +130,7 @@
 "ContextMenu.SelectFromUser" = "Select from Author";
 
 "Settings.ContextMenu" = "CONTEXT MENU";
-"Settings.ContextMenu.Notice" = "Disabled entries will be available in \"AyuGram\" sub-menu.";
+"Settings.ContextMenu.Notice" = "Disabled entries will be available in \"Nexgram\" sub-menu.";
 
 
 "Settings.ChatSwipeOptions" = "Chat List Swipe Options";
@@ -174,7 +174,7 @@
 "Settings.secondsInMessages" = "Seconds in Messages";
 
 "Settings.CallConfirmation" = "Call Confirmation";
-"Settings.CallConfirmation.Notice" = "AyuGram will ask for your confirmation before making a call.";
+"Settings.CallConfirmation.Notice" = "Nexgram will ask for your confirmation before making a call.";
 
 /* Confirmation before making a Call */
 "CallConfirmation.Audio.Title" = "Make a Call?";
@@ -187,6 +187,7 @@
 "Settings.swipeForVideoPIP" = "Video PIP with Swipe";
 "Settings.swipeForVideoPIP.Notice" = "If enabled, swiping video will open it in Picture-in-Picture mode.";
 "Settings.videoControlsInFooter" = "Bottom Video Controls";
+"Nexgram.DeletedLog.ItemDeleted" = "Deleted";
 
 "SessionBackup.Title" = "Accounts Backup";
 "SessionBackup.Sessions.Title" = "Sessions";
@@ -200,11 +201,11 @@
 "SessionBackup.LoggedIn" = "Logged In";
 "SessionBackup.LoggedOut" = "Logged Out";
 "SessionBackup.DeleteAll.Title" = "Delete All Sessions?";
-"SessionBackup.DeleteAll.Text" = "All sessions will be removed from Keychain.\n\nAccounts will not be logged out from AyuGram.";
+"SessionBackup.DeleteAll.Text" = "All sessions will be removed from Keychain.\n\nAccounts will not be logged out from Nexgram.";
 "SessionBackup.DeleteSingle.Title" = "Delete 1 (one) Session?";
-"SessionBackup.DeleteSingle.Text" = "%@ session will be removed from Keychain.\n\nAccount will not be logged out from AyuGram.";
+"SessionBackup.DeleteSingle.Text" = "%@ session will be removed from Keychain.\n\nAccount will not be logged out from Nexgram.";
 "SessionBackup.RemoveFromApp.Title" = "Remove account from App?";
-"SessionBackup.RemoveFromApp.Text" = "%@ session WILL BE REMOVED from AyuGram! Session will remain active, so you can restore it later.";
+"SessionBackup.RemoveFromApp.Text" = "%@ session WILL BE REMOVED from Nexgram! Session will remain active, so you can restore it later.";
 "SessionBackup.Notice" = "Sessions are encrypted and stored in the device Keychain. Sessions never leave your device.\n\nIMPORTANT: To restore sessions on a new device or after an OS reset, you MUST enable encrypted backups, otherwise Keychain won't be transfered.\n\nNOTE: Sessions may still be revoked by Telegram or from another device.";
 
 "AuthorizationError.Notice" = "Telegram logged out current session.";
@@ -231,11 +232,11 @@
 
 "PayWall.SessionBackup.Title" = "Accounts Backup";
 "PayWall.SessionBackup.Notice" = "Log-in to accounts without code, even after reinstall. Secure storage with on-device Keychain.";
-"PayWall.SessionBackup.Description" = "Changing device or deleting AyuGram is no longer an issue. Restore all Sessions that are still Active on Telegram servers.";
+"PayWall.SessionBackup.Description" = "Changing device or deleting Nexgram is no longer an issue. Restore all Sessions that are still Active on Telegram servers.";
 
 "PayWall.MessageFilter.Title" = "Message Filter";
 "PayWall.MessageFilter.Notice" = "Reduce visibility of SPAM, promotions and annoying messages.";
-"PayWall.MessageFilter.Description" = "Create a list of keywords you don't want to see often and AyuGram will reduce distractions.";
+"PayWall.MessageFilter.Description" = "Create a list of keywords you don't want to see often and Nexgram will reduce distractions.";
 
 "PayWall.Notifications.Title" = "Disable @mentions and replies";
 "PayWall.Notifications.Notice" = "Hide or mute non-important notifications.";
@@ -246,7 +247,7 @@
 "PayWall.InputToolbar.Description" = "Apply and clear Formatting or insert new lines like a Pro.";
 
 "PayWall.AppIcons.Title" = "Unique App Icons and Badges";
-"PayWall.AppIcons.Notice" = "Customize AyuGram look on your home screen and screenshots.";
+"PayWall.AppIcons.Notice" = "Customize Nexgram look on your home screen and screenshots.";
 
 "PayWall.About.Title" = "About Swiftgram Pro";
 "PayWall.About.Notice" = "Free version of Swiftgram provides dozens of features and improvements over Telegram app. Innovating and keeping Swiftgram in sync with monthly Telegram updates is a huge effort that requires a lot of time and expensive hardware.\n\nSwiftgram is an open-source app that respects your privacy and doesn't bother you with ads. Subscribing to Swiftgram Pro you get access to exclusive features and support an independent developer.";
@@ -370,3 +371,19 @@
 
 "Settings.Mod.LocalPremiumUI" = "Local Premium UI";
 "Settings.Mod.LocalPremiumUI.Notice" = "Hide Premium subscription suggestions in the chat list. This does not activate Telegram Premium or unlock server features.";
+
+"Nexgram.LocalAppearance.Emoji" = "Choose local emoji status";
+"Nexgram.LocalAppearance.ResetEmoji" = "Clear local emoji status";
+"Nexgram.LocalAppearance.ProfileColor" = "Local profile color";
+"Nexgram.LocalAppearance.Notice" = "Visible only to you on this device. Does not change your Telegram Premium status or server profile. Reopen chats after changing a setting.";
+"Nexgram.LocalAppearance.ResetColor" = "Use server profile color";
+"Nexgram.LocalAppearance.Color.red" = "Red";
+"Nexgram.LocalAppearance.Color.orange" = "Orange";
+"Nexgram.LocalAppearance.Color.violet" = "Violet";
+"Nexgram.LocalAppearance.Color.green" = "Green";
+"Nexgram.LocalAppearance.Color.cyan" = "Cyan";
+"Nexgram.LocalAppearance.Color.blue" = "Blue";
+"Nexgram.LocalAppearance.Color.pink" = "Pink";
+"Nexgram.LocalAppearance.NameColor" = "Local name color";
+"Nexgram.LocalAppearance.ResetNameColor" = "Use server name color";
+"Nexgram.Advanced.Title" = "Additional features";

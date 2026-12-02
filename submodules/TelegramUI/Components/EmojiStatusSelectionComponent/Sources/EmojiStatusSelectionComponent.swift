@@ -476,7 +476,7 @@ public final class EmojiStatusSelectionController: ViewController {
                     openSearch: {
                     },
                     addGroupAction: { groupId, isPremiumLocked, _ in
-                        guard let strongSelf = self, let collectionId = groupId.base as? EngineItemCollectionId else {
+                        guard let strongSelf = self, strongSelf.controller?.localSelection == nil, let collectionId = groupId.base as? EngineItemCollectionId else {
                             return
                         }
                         
@@ -1399,6 +1399,15 @@ public final class EmojiStatusSelectionController: ViewController {
                 return
             }
             
+            // Local-only mode cannot enter the upstream preview path, which sets status on the server.
+            if let localSelection = controller.localSelection {
+                guard !isPreview, let file = item?.itemFile?._parse(), file.fileId.id != 0 else {
+                    return
+                }
+                localSelection(file)
+                controller.dismiss()
+                return
+            }
             if isPreview {
                 guard let item = item else {
                     return
@@ -1548,6 +1557,7 @@ public final class EmojiStatusSelectionController: ViewController {
     private let currentSelection: Int64?
     private let color: UIColor?
     private let mode: Mode
+    private let localSelection: ((TelegramMediaFile) -> Void)?
     private let destinationItemView: () -> UIView?
         
     fileprivate let _ready = Promise<Bool>()
@@ -1561,9 +1571,10 @@ public final class EmojiStatusSelectionController: ViewController {
     
     public var pushController: ((ViewController) -> Void)?
     
-    public init(context: AccountContext, mode: Mode, sourceView: UIView, emojiContent: Signal<EmojiPagerContentComponent, NoError>, currentSelection: Int64?, color: UIColor? = nil, destinationItemView: @escaping () -> UIView?) {
+    public init(context: AccountContext, mode: Mode, sourceView: UIView, emojiContent: Signal<EmojiPagerContentComponent, NoError>, currentSelection: Int64?, color: UIColor? = nil, destinationItemView: @escaping () -> UIView?, localSelection: ((TelegramMediaFile) -> Void)? = nil) {
         self.context = context
         self.mode = mode
+        self.localSelection = localSelection
         self.sourceView = sourceView
         self.emojiContent = emojiContent
         self.currentSelection = currentSelection

@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -320,6 +321,8 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
                                     if let verificationIconFileId = peer.verificationIconFileId {
                                         titleVerifiedIcon = .emojiStatus(PeerEmojiStatus(content: .emoji(fileId: verificationIconFileId), expirationDate: nil))
                                     }
+                                } else if peerView.peerId == self.context.account.peerId, !hidePeerStatus, SGSimpleSettings.shared.newLocalPremiumUI, let fileId = SGSimpleSettings.shared.localEmojiStatus(accountId: self.context.account.peerId.toInt64()) {
+                                    titleStatusIcon = .emojiStatus(PeerEmojiStatus(content: .emoji(fileId: fileId), expirationDate: nil))
                                 }
                             }
                             if peerView.peerId.namespace == Namespaces.Peer.SecretChat {

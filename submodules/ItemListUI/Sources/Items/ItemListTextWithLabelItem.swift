@@ -19,6 +19,7 @@ public final class ItemListTextWithLabelItem: ListViewItem, ItemListItem {
     public let text: String
     let style: ItemListStyle
     let labelColor: ItemListTextWithLabelItemTextColor
+    let labelIcon: UIImage?
     let textColor: ItemListTextWithLabelItemTextColor
     let enabledEntityTypes: EnabledEntityTypes
     let multiline: Bool
@@ -30,12 +31,13 @@ public final class ItemListTextWithLabelItem: ListViewItem, ItemListItem {
     
     public let tag: Any?
     
-    public init(presentationData: ItemListPresentationData, label: String, text: String, style: ItemListStyle = .plain, labelColor: ItemListTextWithLabelItemTextColor = .primary, textColor: ItemListTextWithLabelItemTextColor = .primary, enabledEntityTypes: EnabledEntityTypes, multiline: Bool, selected: Bool? = nil, sectionId: ItemListSectionId, action: (() -> Void)?, longTapAction: (() -> Void)? = nil, linkItemAction: ((TextLinkItemActionType, TextLinkItem) -> Void)? = nil, tag: Any? = nil) {
+    public init(presentationData: ItemListPresentationData, label: String, text: String, style: ItemListStyle = .plain, labelColor: ItemListTextWithLabelItemTextColor = .primary, textColor: ItemListTextWithLabelItemTextColor = .primary, enabledEntityTypes: EnabledEntityTypes, multiline: Bool, selected: Bool? = nil, sectionId: ItemListSectionId, action: (() -> Void)?, longTapAction: (() -> Void)? = nil, linkItemAction: ((TextLinkItemActionType, TextLinkItem) -> Void)? = nil, tag: Any? = nil, labelIcon: UIImage? = nil) {
         self.presentationData = presentationData
         self.label = label
         self.text = text
         self.style = style
         self.labelColor = labelColor
+        self.labelIcon = labelIcon
         self.textColor = textColor
         self.enabledEntityTypes = enabledEntityTypes
         self.multiline = multiline
@@ -203,7 +205,21 @@ public class ItemListTextWithLabelItemNode: ListViewItemNode {
             case .highlighted:
                 labelColor = item.presentationData.theme.list.itemHighlightedColor
             }
-            let (labelLayout, labelApply) = makeLabelLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: item.label, font: labelFont, textColor: labelColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: params.width - leftOffset - leftInset - rightInset, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+            let labelText = NSMutableAttributedString()
+            if let sourceIcon = item.labelIcon, let cgImage = sourceIcon.cgImage {
+                let iconSize = CGSize(width: labelFont.pointSize, height: labelFont.pointSize)
+                if let icon = generateImage(iconSize, contextGenerator: { size, context in
+                    context.clear(CGRect(origin: .zero, size: size))
+                    context.draw(cgImage, in: CGRect(origin: .zero, size: size))
+                }) {
+                    let placeholder = NSMutableAttributedString(attributedString: NSAttributedString(string: "\u{25A0}", font: labelFont, textColor: item.presentationData.theme.list.itemDestructiveColor))
+                    placeholder.addAttribute(.attachment, value: icon, range: NSRange(location: 0, length: placeholder.length))
+                    labelText.append(placeholder)
+                    labelText.append(NSAttributedString(string: " ", font: labelFont, textColor: labelColor))
+                }
+            }
+            labelText.append(NSAttributedString(string: item.label, font: labelFont, textColor: labelColor))
+            let (labelLayout, labelApply) = makeLabelLayout(TextNodeLayoutArguments(attributedString: labelText, backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: params.width - leftOffset - leftInset - rightInset, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
             
             let entities = generateTextEntities(item.text, enabledTypes: item.enabledEntityTypes)
             let baseColor: UIColor

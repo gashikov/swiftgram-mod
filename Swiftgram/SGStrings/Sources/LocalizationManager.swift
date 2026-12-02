@@ -38,7 +38,19 @@ public class SGLocalizationManager {
     public func localizedString(_ key: String, _ locale: String = SGFallbackLocale, args: CVarArg...) -> String {
         let sanitizedLocale = self.sanitizeLocale(locale)
         
-        if let localizedString = findLocalizedString(forKey: key, inLocale: sanitizedLocale) {
+        if var localizedString = findLocalizedString(forKey: key, inLocale: sanitizedLocale) {
+            // Brand only neutral UI descriptions. Preserve upstream legal and service names/URLs.
+            let nexgramKeys: Set<String> = [
+                "Settings.Folders.RememberLast.Notice", "Settings.Translation.Backend.Notice",
+                "Settings.Transcription.Backend.Notice", "Common.UseTelegramForPremium",
+                "Settings.ContextMenu.Notice", "Settings.CallConfirmation.Notice",
+                "SessionBackup.DeleteAll.Text", "SessionBackup.DeleteSingle.Text",
+                "SessionBackup.RemoveFromApp.Text", "PayWall.SessionBackup.Description",
+                "PayWall.MessageFilter.Description", "PayWall.AppIcons.Notice"
+            ]
+            if nexgramKeys.contains(key) {
+                localizedString = localizedString.replacingOccurrences(of: "Swiftgram+", with: "Nexgram").replacingOccurrences(of: "Swiftgram", with: "Nexgram")
+            }
             if args.isEmpty {
                 return String(format: localizedString)
             } else {

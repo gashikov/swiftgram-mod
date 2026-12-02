@@ -635,6 +635,57 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.hideSponsoredMessages.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     public var hideSponsoredMessages: Bool
 
+    // These keys are private to this installation and partitioned by account id.
+    // They are display preferences, not Telegram entitlement or server profile fields.
+    private func localAppearanceKey(_ field: String, accountId: Int64) -> String {
+        return "nexgram.localAppearance.\(accountId).\(field)"
+    }
+
+    public func localEmojiStatus(accountId: Int64) -> Int64? {
+        let value = UserDefaults.standard.object(forKey: localAppearanceKey("emoji", accountId: accountId)) as? NSNumber
+        return value?.int64Value
+    }
+
+    public func setLocalEmojiStatus(_ value: Int64?, accountId: Int64) {
+        let key = localAppearanceKey("emoji", accountId: accountId)
+        if let value, value != 0 {
+            UserDefaults.standard.set(value, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func localNameColor(accountId: Int64) -> Int32? {
+        let value = UserDefaults.standard.object(forKey: localAppearanceKey("nameColor", accountId: accountId)) as? NSNumber
+        return value?.int32Value
+    }
+
+    public func setLocalNameColor(_ value: Int32?, accountId: Int64) {
+        let key = localAppearanceKey("nameColor", accountId: accountId)
+        if let value, (0 ... 6).contains(value) {
+            UserDefaults.standard.set(value, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func localProfileColor(accountId: Int64) -> Int32? {
+        let value = UserDefaults.standard.object(forKey: localAppearanceKey("profileColor", accountId: accountId)) as? NSNumber
+        return value?.int32Value
+    }
+
+    public func setLocalProfileColor(_ value: Int32?, accountId: Int64) {
+        let key = localAppearanceKey("profileColor", accountId: accountId)
+        if let value, (0 ... 6).contains(value) {
+            UserDefaults.standard.set(value, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
     // UI-only capability: never use this to authorize network requests or mutate a peer.
     public static let localPremiumUIChanged = Notification.Name("SGLocalPremiumUIChanged")
 
