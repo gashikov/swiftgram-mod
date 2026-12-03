@@ -1191,7 +1191,7 @@ final class UserAppearanceScreenComponent: Component {
                             }
                         }
                         self.starGifts = uniqueGifts
-                        
+
                         if !self.isUpdating {
                             self.state?.updated()
                         }

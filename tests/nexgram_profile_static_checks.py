@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Offline source/asset regression checks; these do NOT compile or run iOS code."""
+from datetime import date
+from pathlib import Path
+import re
+import struct
+
+root = Path(__file__).resolve().parents[1]
+
+def read(path):
+    return (root / path).read_text(encoding="utf-8")
+
+def png_size(path):
+    with (root / path).open("rb") as f:
+        header = f.read(24)
+    assert header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR", path
+    return struct.unpack(">II", header[16:24])
+
+rows = read("Swiftgram/SGPeerInfoRows/Sources/SGPeerInfoRows.swift")
+section = rows.split("let milestones:", 1)[1].split("guard let first", 1)[0]
+points = [(int(i.replace("_", "")), date(int(y), int(m), int(d))) for i, y, m, d in re.findall(r"\(([\d_]+),\s*(\d+),\s*(\d+),\s*(\d+)\)", section)]
+assert len(points) >= 20
+assert all(a[0] < b[0] and a[1] < b[1] for a, b in zip(points, points[1:]))
+assert points[0] == (100000, date(2013, 8, 14))
+assert points[-1] == (9400000000, date(2026, 10, 1))
+assert "userId >= first.0, userId <= last.0 else { return nil }" in rows
+
+settings = read("Swiftgram/SGSimpleSettings/Sources/SimpleSettings.swift")
+assert 'compact.hasPrefix("+888")' in settings
+assert "compact.dropFirst().allSatisfy" in settings
+profile = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift")
+assert "isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI" in profile
+preview = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/NexgramCollectibleCard.swift")
+assert "newLocalPremiumUI" in preview and "previewData(peer: nil" in preview
+assert "getCollectibleUsernameInfo" not in preview and "getCollectiblePhoneNumberInfo" not in preview
+native = read("submodules/TelegramUI/Components/Settings/CollectibleItemInfoScreen/Sources/CollectibleItemInfoScreen.swift")
+assert "if !component.initialData.isPreview" in native
+assert "Preview does not confirm ownership." in native
+
+gifts = read("submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramLocalGifts.swift")
+assert "nexgramLocalPinnedGiftsLimit = 6" in gifts
+assert "guard pinnedCount < nexgramLocalPinnedGiftsLimit" in gifts
+qr = read("submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift")
+assert "self.avatarPeerDisposable?.dispose()" in qr
+assert "decodeTinyThumbnail(data: data)" in qr
+assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
+export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
+assert "!peerInfoIsCopyProtected(data: data" in export
+assert 'qrCode(string: "https://t.me/" + username' in export
+assert "let username = peer.addressName" in export
+assert "UIActivityViewController(activityItems: [image]" in export
+
+icons = read("submodules/TelegramUI/Sources/AppDelegate.swift")
+assert 'PresentationAppIcon(name: "SGDucky", imageName: "SGDucky", isDefault: true)' in icons
+for path in ("Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/Swiftgram.png", "Telegram/Telegram-iOS/Swiftgram.icon/Assets/NexgramArtwork.png"):
+    assert png_size(path) == (1024, 1024)
+print(f"Static source and PNG checks passed; {len(points)} registration milestones. No Swift/iOS runtime was exercised.")
