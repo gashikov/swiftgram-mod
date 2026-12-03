@@ -622,17 +622,19 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         
         let localAppearanceEnabled = SGSimpleSettings.shared.newLocalPremiumUI && peer?.id == self.context.account.peerId && (self.isSettings || self.isMyProfile)
         let localAccountId = self.context.account.peerId.toInt64()
-        // Preserve the stored override but do not load its remote media while
-        // a strictly offline local status renderer is unavailable.
-        let localStatus: PeerEmojiStatus? = nil
-        let effectiveStatus = peer?.emojiStatus
+        let localStatusId = localAppearanceEnabled ? SGSimpleSettings.shared.localEmojiStatus(accountId: localAccountId) : nil
+        let localEmojiStatus = localStatusId.map { PeerEmojiStatus(content: .emoji(fileId: $0), expirationDate: nil) }
+        let localGiftStatus = localAppearanceEnabled ? SGSimpleSettings.shared.localGiftStatusData(accountId: localAccountId).flatMap { try? JSONDecoder().decode(PeerEmojiStatus.self, from: $0) } : nil
+        let localStatus = localGiftStatus ?? localEmojiStatus
+        let effectiveStatus = localStatus ?? peer?.emojiStatus
         let localColor = localAppearanceEnabled ? SGSimpleSettings.shared.localProfileColor(accountId: localAccountId).map { PeerNameColor(rawValue: $0) } : nil
         let effectiveProfileColor = localColor ?? peer?.effectiveProfileColor
         let backgroundCoverSubject: PeerInfoCoverComponent.Subject?
         var backgroundCoverAnimateIn = false
         var backgroundDefaultHeight: CGFloat = 254.0
         var hasBackground = false
-        if let status = effectiveStatus, case .starGift = status.content {
+        let localBackgroundEmoji = localAppearanceEnabled ? SGSimpleSettings.shared.localProfileBackgroundEmoji(accountId: localAccountId) : nil
+        if let status = effectiveStatus, case .starGift = status.content, localColor == nil, localBackgroundEmoji == nil {
             backgroundCoverSubject = .status(status)
             if !self.didSetupBackgroundCover {
                 if !self.isSettings {
@@ -648,13 +650,14 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             }
             hasBackground = true
         } else if let peer {
-            if let localColor {
-                let colors = self.context.peerNameColors.get(localColor, dark: presentationData.theme.overallDarkAppearance)
-                backgroundCoverSubject = .custom(colors.main, colors.secondary, nil, nil)
+            if localColor != nil || localBackgroundEmoji != nil {
+                let color = localColor ?? peer.profileColor ?? .blue
+                let colors = self.context.peerNameColors.getProfile(color, dark: presentationData.theme.overallDarkAppearance)
+                backgroundCoverSubject = .custom(colors.main, colors.secondary, nil, localBackgroundEmoji ?? peer.profileBackgroundEmojiId)
             } else {
                 backgroundCoverSubject = .peer(peer)
             }
-            if effectiveProfileColor != nil {
+            if effectiveProfileColor != nil || localBackgroundEmoji != nil {
                 hasBackground = true
             }
         } else {
@@ -690,7 +693,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 credibilityIcon = .scam
             } else if let emojiStatus = effectiveStatus {
                 statusIcon = .emojiStatus(emojiStatus)
-            } else if peer.isPremium && !premiumConfiguration.isPremiumDisabled && (peer.id != self.context.account.peerId || self.isSettings || self.isMyProfile) {
+            } else if localAppearanceEnabled || (peer.isPremium && !premiumConfiguration.isPremiumDisabled && (peer.id != self.context.account.peerId || self.isSettings || self.isMyProfile)) {
                 credibilityIcon = .premium
             } else {
                 credibilityIcon = .none
@@ -1086,7 +1089,10 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                         guard let self else {
                             return
                         }
-                        if localStatus != nil { return }
+                        if localStatus != nil {
+                            self.displayPremiumIntro?(self.titleStatusIconView, currentEmojiStatus, self.emojiStatusFileAndPackTitle.get(), false)
+                            return
+                        }
                         if let uniqueGiftSlug, !self.isSettings {
                             self.openUniqueGift?(self.titleStatusIconView, uniqueGiftSlug)
                         } else {
@@ -1139,7 +1145,10 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                         guard let self else {
                             return
                         }
-                        if localStatus != nil { return }
+                        if localStatus != nil {
+                            self.displayPremiumIntro?(self.titleExpandedStatusIconView, currentEmojiStatus, self.emojiStatusFileAndPackTitle.get(), true)
+                            return
+                        }
                         if let uniqueGiftSlug, !self.isSettings {
                             self.openUniqueGift?(self.titleExpandedStatusIconView, uniqueGiftSlug)
                         } else {

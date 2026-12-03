@@ -1617,10 +1617,10 @@ func peerInfoScreenData(
                 var availablePanes = availablePanes
                 if isMyProfile {
                     availablePanes?.insert(.stories, at: 0)
-                    if availablePanes != nil, profileGiftsContext != nil, let cachedData = peerView.cachedData as? CachedUserData {
-                        if let starGiftsCount = cachedData.starGiftsCount, starGiftsCount > 0 {
-                            availablePanes?.insert(.gifts, at: 1)
-                        }
+                    // Offer the local viewing collection even when Telegram reports no gifts.
+                    // This is only for My Profile; it does not change server gift counts.
+                    if let panes = availablePanes, profileGiftsContext != nil, !panes.contains(.gifts) {
+                        availablePanes?.insert(.gifts, at: 1)
                     }
                     if let hasStoryArchive, hasStoryArchive {
                         availablePanes?.append(.storyArchive)

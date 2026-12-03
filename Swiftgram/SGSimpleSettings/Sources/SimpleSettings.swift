@@ -316,7 +316,7 @@ public class SGSimpleSettings {
         Keys.hideTabBar.rawValue: false,
         Keys.showDC.rawValue: false,
         Keys.showCreationDate.rawValue: true,
-        Keys.showRegDate.rawValue: true,
+        Keys.showRegDate.rawValue: false,
         Keys.regDateCache.rawValue: [:],
         Keys.compactChatList.rawValue: false,
         Keys.chatListLines.rawValue: ChatListLines.defaultValue.rawValue,
@@ -662,6 +662,16 @@ public class SGSimpleSettings {
         return true
     }
 
+    /// Resets only the local profile overrides implemented for this account.
+    /// Server profile data, other accounts, logs and shared settings are untouched.
+    public func resetNexgramLocalProfile(accountId: Int64) {
+        UserDefaults.standard.removeObject(forKey: nexLocalPhoneKey(accountId: accountId))
+        for field in ["emoji", "nameColor", "profileColor", "profileBackgroundEmoji", "nameBackgroundEmoji", "giftStatus"] {
+            UserDefaults.standard.removeObject(forKey: localAppearanceKey(field, accountId: accountId))
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
     // These keys are private to this installation and partitioned by account id.
     // They are display preferences, not Telegram entitlement or server profile fields.
     private func localAppearanceKey(_ field: String, accountId: Int64) -> String {
@@ -675,10 +685,30 @@ public class SGSimpleSettings {
 
     public func setLocalEmojiStatus(_ value: Int64?, accountId: Int64) {
         let key = localAppearanceKey("emoji", accountId: accountId)
+        UserDefaults.standard.removeObject(forKey: localAppearanceKey("giftStatus", accountId: accountId))
         if let value, value != 0 {
             UserDefaults.standard.set(value, forKey: key)
         } else {
             UserDefaults.standard.removeObject(forKey: key)
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    /// Encoded local-only PeerEmojiStatus, never sent to Telegram.
+    public func localGiftStatusData(accountId: Int64) -> Data? {
+        return UserDefaults.standard.data(forKey: localAppearanceKey("giftStatus", accountId: accountId))
+    }
+
+    public func setLocalGiftStatusData(_ data: Data?, accountId: Int64) {
+        let defaults = UserDefaults.standard
+        let key = localAppearanceKey("giftStatus", accountId: accountId)
+        if let data {
+            defaults.set(data, forKey: key)
+            defaults.removeObject(forKey: localAppearanceKey("emoji", accountId: accountId))
+            defaults.removeObject(forKey: localAppearanceKey("profileColor", accountId: accountId))
+            defaults.removeObject(forKey: localAppearanceKey("profileBackgroundEmoji", accountId: accountId))
+        } else {
+            defaults.removeObject(forKey: key)
         }
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
     }
@@ -690,7 +720,7 @@ public class SGSimpleSettings {
 
     public func setLocalNameColor(_ value: Int32?, accountId: Int64) {
         let key = localAppearanceKey("nameColor", accountId: accountId)
-        if let value, (0 ... 6).contains(value) {
+        if let value, value >= 0 {
             UserDefaults.standard.set(value, forKey: key)
         } else {
             UserDefaults.standard.removeObject(forKey: key)
@@ -705,12 +735,43 @@ public class SGSimpleSettings {
 
     public func setLocalProfileColor(_ value: Int32?, accountId: Int64) {
         let key = localAppearanceKey("profileColor", accountId: accountId)
-        if let value, (0 ... 6).contains(value) {
+        if let value, value >= 0 {
             UserDefaults.standard.set(value, forKey: key)
         } else {
             UserDefaults.standard.removeObject(forKey: key)
         }
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func localProfileBackgroundEmoji(accountId: Int64) -> Int64? {
+        return (UserDefaults.standard.object(forKey: localAppearanceKey("profileBackgroundEmoji", accountId: accountId)) as? NSNumber)?.int64Value
+    }
+
+    public func setLocalProfileBackgroundEmoji(_ value: Int64?, accountId: Int64) {
+        let key = localAppearanceKey("profileBackgroundEmoji", accountId: accountId)
+        if let value, value != 0 { UserDefaults.standard.set(value, forKey: key) }
+        else { UserDefaults.standard.removeObject(forKey: key) }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func localNameBackgroundEmoji(accountId: Int64) -> Int64? {
+        return (UserDefaults.standard.object(forKey: localAppearanceKey("nameBackgroundEmoji", accountId: accountId)) as? NSNumber)?.int64Value
+    }
+
+    public func setLocalNameBackgroundEmoji(_ value: Int64?, accountId: Int64) {
+        let key = localAppearanceKey("nameBackgroundEmoji", accountId: accountId)
+        if let value, value != 0 { UserDefaults.standard.set(value, forKey: key) }
+        else { UserDefaults.standard.removeObject(forKey: key) }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func nexgramDeletionAlertsEnabled(accountId: Int64) -> Bool {
+        let key = localAppearanceKey("deletionAlerts", accountId: accountId)
+        return (UserDefaults.standard.object(forKey: key) as? NSNumber)?.boolValue ?? true
+    }
+
+    public func setNexgramDeletionAlertsEnabled(_ value: Bool, accountId: Int64) {
+        UserDefaults.standard.set(value, forKey: localAppearanceKey("deletionAlerts", accountId: accountId))
     }
 
     // UI-only capability: never use this to authorize network requests or mutate a peer.

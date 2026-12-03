@@ -19,14 +19,18 @@ public struct SGDeletedMessageLogEntry: Codable, Equatable {
     public let mediaKind: String
     public let date: Int32
     public let deletedDate: Int32
+    /// True only for a deletion update observed by the running client. The
+    /// server update does not prove which participant initiated the deletion.
+    public let detectedRemoteDeletion: Bool
 
-    init(messageId: MessageId, authorId: PeerId?, text: String, mediaKind: String, date: Int32, deletedDate: Int32) {
+    init(messageId: MessageId, authorId: PeerId?, text: String, mediaKind: String, date: Int32, deletedDate: Int32, detectedRemoteDeletion: Bool) {
         self.messageId = messageId
         self.authorId = authorId
         self.text = text
         self.mediaKind = mediaKind
         self.date = date
         self.deletedDate = deletedDate
+        self.detectedRemoteDeletion = detectedRemoteDeletion
     }
 
     public init(from decoder: Decoder) throws {
@@ -41,6 +45,7 @@ public struct SGDeletedMessageLogEntry: Codable, Equatable {
         self.mediaKind = try container.decode(String.self, forKey: "m")
         self.date = try container.decode(Int32.self, forKey: "d")
         self.deletedDate = try container.decode(Int32.self, forKey: "x")
+        self.detectedRemoteDeletion = try container.decodeIfPresent(Bool.self, forKey: "remote") ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -53,6 +58,7 @@ public struct SGDeletedMessageLogEntry: Codable, Equatable {
         try container.encode(self.mediaKind, forKey: "m")
         try container.encode(self.date, forKey: "d")
         try container.encode(self.deletedDate, forKey: "x")
+        try container.encode(self.detectedRemoteDeletion, forKey: "remote")
     }
 }
 
@@ -105,7 +111,7 @@ private func sgDeletedMessageMediaKind(_ message: Message) -> String {
 }
 
 /// Records a message anti-revoke just kept. Service messages (joins, pins, …) are not logged.
-func sgAddDeletedMessagesLogEntry(transaction: Transaction, message: Message, deletedDate: Int32) {
+func sgAddDeletedMessagesLogEntry(transaction: Transaction, message: Message, deletedDate: Int32, detectedRemoteDeletion: Bool = false) {
     if message.media.contains(where: { $0 is TelegramMediaAction }) {
         return
     }
@@ -115,7 +121,8 @@ func sgAddDeletedMessagesLogEntry(transaction: Transaction, message: Message, de
         text: String(message.text.prefix(sgDeletedMessagesLogMaxTextLength)),
         mediaKind: sgDeletedMessageMediaKind(message),
         date: message.timestamp,
-        deletedDate: deletedDate
+        deletedDate: deletedDate,
+        detectedRemoteDeletion: detectedRemoteDeletion
     )
     if let contents = CodableEntry(entry) {
         transaction.addOrMoveToFirstPositionOrderedItemListItem(collectionId: sgDeletedMessagesLogCollectionId, item: OrderedItemListEntry(id: sgDeletedMessagesLogItemId(message.id), contents: contents), removeTailIfCountExceeds: sgDeletedMessagesLogMaxCount)

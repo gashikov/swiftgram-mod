@@ -93,7 +93,7 @@
 "Settings.ShowCreationDate.Notice" = "Дата создания может быть неизвестна для некоторых чатов.";
 
 "Settings.ShowRegDate" = "Показать дату регистрации";
-"Settings.ShowRegDate.Notice" = "Дата регистрации приблизительная.";
+"Settings.ShowRegDate.Notice" = "Дата приблизительная. При включении ID просматриваемого аккаунта и токены приложения/устройства отправляются стороннему сервису. На уже установленных версиях проверьте переключатель вручную.";
 
 "Settings.SendWithReturnKey" = "Отправка кнопкой \"Ввод\"";
 "Settings.HidePhoneInSettingsUI" = "Скрыть номер";
@@ -288,7 +288,7 @@
 "Settings.HideAccountInNotifications" = "Скрыть аккаунт в уведомлениях";
 
 "Settings.Mod.LocalPremiumUI" = "Локальный Premium UI";
-"Settings.Mod.LocalPremiumUI.Notice" = "Скрывать предложения подписки Premium в списке чатов. Это не активирует Telegram Premium и не открывает серверные функции.";
+"Settings.Mod.LocalPremiumUI.Notice" = "Локальный значок и оформление видны только в этом приложении. Это не покупка Telegram Premium и не открывает серверные функции.";
 
 "Nexgram.LocalAppearance.Emoji" = "Выбрать локальный эмодзи-статус";
 "Nexgram.LocalAppearance.ResetEmoji" = "Убрать локальный эмодзи-статус";
@@ -313,7 +313,7 @@
 "Settings.Mod.KeepDeleted" = "Сохранять удалённые сообщения";
 "Settings.Mod.KeepDeleted.Notice" = "Попытаться сохранить сообщения и медиа, которые другие удаляют у всех. Удаление истории и недоступные файлы могут не сохраняться.";
 "Settings.Mod.IgnoreProtected" = "Сохранение защищённых материалов";
-"Settings.Mod.IgnoreProtected.Notice" = "Попытаться разрешить сохранение, пересылку и копирование защищённых материалов. Работа зависит от типа содержимого и ограничений iOS.";
+"Settings.Mod.IgnoreProtected.Notice" = "Попытаться разрешить сохранение, пересылку и копирование, а также снимок одноразового фото в обычном чате. Работа зависит от содержимого и iOS; сохранение или отсутствие уведомления не гарантируется.";
 "Settings.Mod.Ghost.Header" = "РЕЖИМ НЕВИДИМКИ";
 "Settings.Mod.Ghost.ReadReceipts" = "Скрывать отметку о прочтении";
 "Settings.Mod.Ghost.ReadReceipts.Notice" = "Не отправлять обычные отметки о прочтении. Счётчики на других устройствах могут не обновляться. Можно отправить отметку вручную через меню сообщения.";
@@ -341,7 +341,7 @@
 "Settings.Mod.HideSponsored" = "Скрывать рекламные сообщения";
 "Settings.Mod.HideSponsored.Notice" = "Не загружать и не показывать рекламные сообщения. Условия API Telegram требуют показывать рекламу, поэтому настройка выключена по умолчанию.";
 "Settings.Mod.Ghost.All" = "Режим невидимки";
-"Settings.Mod.Ghost.All.Notice" = "Включает или выключает настройки ниже вместе со скрытным просмотром историй.";
+"Settings.Mod.Ghost.All.Notice" = "Включает или выключает настройки ниже. Инкогнито историй управляется отдельно через Telegram.";
 "ContextMenu.EditHistory" = "История изменений";
 "EditHistory.Versions" = "Версий: %@";
 "EditHistory.Original" = "Исходное";
@@ -369,7 +369,7 @@
 "DeletedLog.UnknownChat" = "Неизвестный чат";
 "DeletedLog.NoText" = "(нет текста)";
 "DeletedLog.Clear" = "Очистить журнал";
-"DeletedLog.Clear.Confirm" = "Очистить журнал? Сохранённые сообщения останутся в чатах.";
+"DeletedLog.Clear.Confirm" = "Очистить журнал? Локальные копии из журнала будут удалены. Сообщения, которые отдельно сохранились в чатах, не изменятся.";
 "DeletedLog.Media.photo" = "Фото";
 "DeletedLog.Media.video" = "Видео";
 "DeletedLog.Media.round" = "Видеосообщение";
@@ -389,3 +389,14 @@
 "Nexgram.LocalPhone.InvalidTitle" = "Неверный номер";
 "Nexgram.LocalPhone.Invalid" = "Введите номер целиком, начиная с +888; не более 15 цифр.";
 "Nexgram.LocalPhone.TapNotice" = "Этот номер виден только вам на этом iPhone.";
+
+"Nexgram.DeletedLog.SnapshotTitle" = "Локальная копия";
+"Nexgram.DeletedLog.SnapshotNotice" = "Здесь сохранены только текст и тип медиа. Файл может отсутствовать. Оригинал в чате может быть недоступен.";
+"Nexgram.DeletedLog.OpenOriginal" = "Открыть оригинал";
+
+"Nexgram.ResetLocalProfile.Title" = "Сбросить локальный профиль";
+"Nexgram.ResetLocalProfile.Confirm" = "Убрать локальный номер, эмодзи-статус, цвета и фоновые эмодзи для этого аккаунта? Настройки Telegram, журнал сообщений и другие аккаунты не изменятся.";
+"Nexgram.ResetLocalProfile.Action" = "Сбросить";
+
+"Nexgram.DeletionAlerts.Title" = "Уведомлять об обнаруженном удалении";
+"Nexgram.DeletionAlerts.Notice" = "Локальное уведомление появляется, только когда приложение получило событие. Не сообщает, кто удалил сообщение; в фоне или при закрытом приложении доставка не гарантируется.";

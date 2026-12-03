@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import SGStrings
 import SGSettingsUI
 import Foundation
@@ -160,8 +161,15 @@ extension PeerInfoScreenNode {
         case .language:
             push(LocalizationListController(context: self.context))
         case .premium:
-            let controller = self.context.sharedContext.makePremiumIntroController(context: self.context, source: .settings, forceDark: false, dismissed: nil)
-            self.controller?.push(controller)
+            if SGSimpleSettings.shared.newLocalPremiumUI, let parent = self.controller {
+                let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
+                let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                let screen = NexgramLocalPremiumController(russian: russian)
+                parent.present(UINavigationController(rootViewController: screen), animated: true)
+            } else {
+                let controller = self.context.sharedContext.makePremiumIntroController(context: self.context, source: .settings, forceDark: false, dismissed: nil)
+                self.controller?.push(controller)
+            }
         case .premiumGift:
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return
@@ -396,4 +404,47 @@ extension PeerInfoScreenNode {
             }
         }))
     }
+}
+
+// Presentation only: never changes Telegram's premium flag or entitlements.
+private final class NexgramLocalPremiumController: UIViewController {
+    private let russian: Bool
+    init(russian: Bool) {
+        self.russian = russian
+        super.init(nibName: nil, bundle: nil)
+        self.title = "Premium"
+    }
+    required init?(coder: NSCoder) { preconditionFailure() }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        self.view.backgroundColor = .systemGroupedBackground
+        self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: self.russian ? "Закрыть" : "Close", style: .done, target: self, action: #selector(self.close))
+        let star = UILabel()
+        star.text = "★"
+        star.font = .systemFont(ofSize: 92.0, weight: .bold)
+        star.textColor = .systemPurple
+        star.textAlignment = .center
+        let title = UILabel()
+        title.text = self.russian ? "Локальное оформление активно" : "Local appearance active"
+        title.font = .preferredFont(forTextStyle: .title2)
+        title.textAlignment = .center
+        title.numberOfLines = 0
+        let description = UILabel()
+        description.text = self.russian ? "Это только оформление на этом устройстве. Подписка, оплата и права Telegram Premium не изменены." : "This is appearance on this device only. Your Telegram Premium subscription, payments and entitlements are unchanged."
+        description.font = .preferredFont(forTextStyle: .body)
+        description.textColor = .secondaryLabel
+        description.textAlignment = .center
+        description.numberOfLines = 0
+        let stack = UIStackView(arrangedSubviews: [star, title, description])
+        stack.axis = .vertical
+        stack.spacing = 20.0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        self.view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerYAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.centerYAnchor),
+            stack.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor, constant: 28.0),
+            stack.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -28.0)
+        ])
+    }
+    @objc private func close() { self.dismiss(animated: true) }
 }

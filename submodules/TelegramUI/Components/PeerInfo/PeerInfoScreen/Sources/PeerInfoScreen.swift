@@ -2262,6 +2262,10 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 }
                 previousTimestamp = currentTimestamp
                 
+                if SGSimpleSettings.shared.newLocalPremiumUI {
+                    strongSelf.openNexgramLocalStatusPicker(sourceView: sourceView)
+                    return
+                }
                 let animationCache = context.animationCache
                 let animationRenderer = context.animationRenderer
                 
@@ -2334,6 +2338,10 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 }
                 previousTimestamp = currentTimestamp
                 
+                if strongSelf.isMyProfile && peer.id == strongSelf.context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
+                    strongSelf.openNexgramLocalStatusPicker(sourceView: sourceView)
+                    return
+                }
                 let premiumConfiguration = PremiumConfiguration.with(appConfiguration: strongSelf.context.currentAppConfiguration.with { $0 })
                 guard !premiumConfiguration.isPremiumDisabled else {
                     return
@@ -2722,6 +2730,45 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         }
     }
     
+    private func openNexgramLocalStatusPicker(sourceView: UIView) {
+        guard self.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
+        self.emojiStatusSelectionController?.dismiss()
+        let accountId = self.context.account.peerId.toInt64()
+        let current = SGSimpleSettings.shared.localEmojiStatus(accountId: accountId)
+        var selectedItems = Set<EngineMedia.Id>()
+        if let current {
+            selectedItems.insert(EngineMedia.Id(namespace: Namespaces.Media.CloudFile, id: current))
+        }
+        let picker = EmojiStatusSelectionController(
+            context: self.context,
+            mode: .customStatusSelection(completion: { _, _ in }),
+            sourceView: sourceView,
+            emojiContent: EmojiPagerContentComponent.emojiInputData(
+                context: self.context,
+                animationCache: self.context.animationCache,
+                animationRenderer: self.context.animationRenderer,
+                isStandalone: false,
+                subject: .channelStatus,
+                hasTrending: false,
+                topReactionItems: [],
+                areUnicodeEmojiEnabled: false,
+                areCustomEmojiEnabled: true,
+                chatPeerId: self.context.account.peerId,
+                selectedItems: selectedItems,
+                topStatusTitle: nil
+            ),
+            currentSelection: current,
+            destinationItemView: { [weak sourceView] in sourceView },
+            localSelection: { file in
+                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                let selected = file.fileId.id == current ? nil : file.fileId.id
+                SGSimpleSettings.shared.setLocalEmojiStatus(selected, accountId: accountId)
+            }
+        )
+        self.emojiStatusSelectionController = picker
+        self.controller?.present(picker, in: .window(.root))
+    }
+
     deinit {
         self.dataDisposable?.dispose()
         self.walletStickersPreloadDisposable.dispose()

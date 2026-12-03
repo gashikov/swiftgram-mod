@@ -1,3 +1,4 @@
+import UserNotifications
 // MARK: Swiftgram
 import SGStrings
 import SGSimpleSettings
@@ -143,6 +144,10 @@ public final class AccountContextImpl: AccountContext {
     public let starsContext: StarsContext?
     public let tonContext: StarsContext?
     public let walletContext: WalletContext?
+    private var nexgramDeletionObserver: Disposable?
+    private var nexgramDeletionSeenIds: Set<EngineMessage.Id>?
+    private var nexgramDeletionSeenOrder: [EngineMessage.Id] = []
+    private var nexgramLastDeletionNoticeTime: Double = 0
     private let walletTonConnectDisposable = MetaDisposable()
     private let walletTonConnectDecisionDisposable = MetaDisposable()
     private var walletTonConnectState: WalletContext.TonConnectState?
@@ -660,6 +665,48 @@ public final class AccountContextImpl: AccountContext {
             )
         )
 
+        if sharedContext.applicationBindings.isMainApp && !temp {
+            self.nexgramDeletionObserver = (sgDeletedMessagesLog(account: account)
+            |> deliverOnMainQueue).start(next: { [weak self] items in
+                guard let self else { return }
+                guard var seen = self.nexgramDeletionSeenIds else {
+                    // Initial contents are history, not new events. Keep a bounded
+                    // recent set even when a log entry is removed or reinserted.
+                    self.nexgramDeletionSeenOrder = items.reversed().map { $0.entry.messageId }
+                    self.nexgramDeletionSeenIds = Set(self.nexgramDeletionSeenOrder)
+                    return
+                }
+                let newEntries = items.filter { $0.entry.detectedRemoteDeletion && !seen.contains($0.entry.messageId) }
+                for item in items.reversed() {
+                    let id = item.entry.messageId
+                    if seen.insert(id).inserted { self.nexgramDeletionSeenOrder.append(id) }
+                }
+                if self.nexgramDeletionSeenOrder.count > 10000 {
+                    let removeCount = self.nexgramDeletionSeenOrder.count - 10000
+                    for id in self.nexgramDeletionSeenOrder.prefix(removeCount) { seen.remove(id) }
+                    self.nexgramDeletionSeenOrder.removeFirst(removeCount)
+                }
+                self.nexgramDeletionSeenIds = seen
+                guard SGSimpleSettings.shared.nexgramDeletionAlertsEnabled(accountId: self.account.peerId.toInt64()) else { return }
+                guard !newEntries.isEmpty else { return }
+                let now = Date().timeIntervalSince1970
+                guard now - self.nexgramLastDeletionNoticeTime >= 2.0 else { return }
+                self.nexgramLastDeletionNoticeTime = now
+                let code = self.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased()
+                let russian = code == "ru" || code.hasPrefix("ru-")
+                let content = UNMutableNotificationContent()
+                content.title = "Nexgram"
+                content.body = russian ? "Обнаружено удаление сообщения" : "A message deletion was detected"
+                content.sound = .default
+                content.userInfo = ["nexgramDeletionNotice": true, "accountId": self.account.id.int64]
+                if newEntries.count == 1, let first = newEntries.first {
+                    content.userInfo["peerId"] = first.entry.messageId.peerId.toInt64()
+                }
+                let identifier = "nexgram.deletion.\(self.account.id.int64)"
+                UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
+            })
+        }
+
         if let walletContext = self.walletContext {
             self.account.walletTransferTasksRunning.set(walletContext.hasTransferBackgroundTasks)
             self.walletTonConnectDisposable.set((walletContext.tonConnectState
@@ -695,6 +742,7 @@ public final class AccountContextImpl: AccountContext {
     }
 
     deinit {
+        self.nexgramDeletionObserver?.dispose()
         if self.walletContext != nil {
             self.account.walletTransferTasksRunning.set(.single(false))
         }

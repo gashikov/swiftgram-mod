@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import UIKit
 import Photos
@@ -90,15 +91,16 @@ final class UserAppearanceScreenComponent: Component {
             self.starGifts = starGifts
         }
         
-        static func get(context: AccountContext) -> Signal<ContentsData, NoError> {
+        static func get(context: AccountContext, localMode: Bool) -> Signal<ContentsData, NoError> {
             return combineLatest(
                 context.engine.data.subscribe(
                     TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
                 ),
                 context.account.postbox.itemCollectionsView(orderedItemListCollectionIds: [Namespaces.OrderedItemList.CloudUniqueStarGifts], namespaces: [Namespaces.ItemCollection.CloudDice], aroundIndex: nil, count: 10000000),
-                context.engine.payments.cachedStarGifts()
+                context.engine.payments.cachedStarGifts(),
+                localMode ? nexgramLocalGifts(account: context.account) : .single([])
             )
-            |> map { peer, view, starGifts -> ContentsData in
+            |> map { peer, view, starGifts, localGifts -> ContentsData in
                 var gifts: [StarGift.UniqueGift] = []
                 for orderedView in view.orderedItemListsViews {
                     if orderedView.collectionId == Namespaces.OrderedItemList.CloudUniqueStarGifts {
@@ -112,8 +114,8 @@ final class UserAppearanceScreenComponent: Component {
                 }
                 return ContentsData(
                     peer: peer,
-                    gifts: gifts,
-                    starGifts: starGifts ?? []
+                    gifts: localMode ? localGifts.map { $0.gift } : gifts,
+                    starGifts: localMode ? [] : (starGifts ?? [])
                 )
             }
         }
@@ -231,6 +233,9 @@ final class UserAppearanceScreenComponent: Component {
         private var resolvedCurrentTheme: (reference: PresentationThemeReference, isDark: Bool, theme: PresentationTheme, wallpaper: TelegramWallpaper?)?
         private var resolvingCurrentTheme: (reference: PresentationThemeReference, isDark: Bool, disposable: Disposable)?
                 
+        // Freeze the editing mode for this screen: it must never become a server
+        // update if the global switch changes while a local edit is in progress.
+        private let nexgramLocalMode = SGSimpleSettings.shared.newLocalPremiumUI
         private var isApplyingSettings: Bool = false
         private var applyDisposable: Disposable?
         
@@ -426,28 +431,41 @@ final class UserAppearanceScreenComponent: Component {
             }
             
             var changes: ResolvedState.Changes = []
+            let accountId = self.component?.context.account.peerId.toInt64()
+            let localNameColor = self.nexgramLocalMode ? accountId.flatMap { SGSimpleSettings.shared.localNameColor(accountId: $0) }.map { PeerColor.preset(PeerNameColor(rawValue: $0)) } : nil
+            let localProfileColor = self.nexgramLocalMode ? accountId.flatMap { SGSimpleSettings.shared.localProfileColor(accountId: $0) }.map { PeerNameColor(rawValue: $0) } : nil
+            let localReplyEmoji = self.nexgramLocalMode ? accountId.flatMap { SGSimpleSettings.shared.localNameBackgroundEmoji(accountId: $0) } : nil
+            let localProfileEmoji = self.nexgramLocalMode ? accountId.flatMap { SGSimpleSettings.shared.localProfileBackgroundEmoji(accountId: $0) } : nil
+            let localEmojiStatus = self.nexgramLocalMode ? accountId.flatMap { SGSimpleSettings.shared.localEmojiStatus(accountId: $0) }.map { PeerEmojiStatus(content: .emoji(fileId: $0), expirationDate: nil) } : nil
+            let localGiftStatus = self.nexgramLocalMode ? accountId.flatMap { SGSimpleSettings.shared.localGiftStatusData(accountId: $0) }.flatMap { try? JSONDecoder().decode(PeerEmojiStatus.self, from: $0) } : nil
+            let localStatus = localGiftStatus ?? localEmojiStatus
+            let baseNameColor = localNameColor ?? peer.nameColor
+            let baseProfileColor = localProfileColor ?? peer.profileColor
+            let baseReplyEmoji = localReplyEmoji ?? peer.backgroundEmojiId
+            let baseProfileEmoji = localProfileEmoji ?? peer.profileBackgroundEmojiId
+            let baseStatus = localStatus ?? peer.emojiStatus
             
             let nameColor: PeerColor
             if let updatedPeerNameColor = self.updatedPeerNameColor {
                 nameColor = updatedPeerNameColor
-            } else if let peerNameColor = peer.nameColor {
+            } else if let peerNameColor = baseNameColor {
                 nameColor = peerNameColor
             } else {
                 nameColor = .preset(.blue)
             }
-            if nameColor != peer.nameColor {
+            if self.nexgramLocalMode ? nameColor != (baseNameColor ?? .preset(.blue)) : nameColor != baseNameColor {
                 changes.insert(.nameColor)
             }
             
             let profileColor: PeerNameColor?
             if case let .some(value) = self.updatedPeerProfileColor {
                 profileColor = value
-            } else if let peerProfileColor = peer.profileColor {
+            } else if let peerProfileColor = baseProfileColor {
                 profileColor = peerProfileColor
             } else {
                 profileColor = nil
             }
-            if profileColor != peer.profileColor {
+            if profileColor != baseProfileColor {
                 changes.insert(.profileColor)
             }
             
@@ -455,9 +473,9 @@ final class UserAppearanceScreenComponent: Component {
             if case let .some(value) = self.updatedPeerNameEmoji {
                 replyFileId = value
             } else {
-                replyFileId = peer.backgroundEmojiId
+                replyFileId = baseReplyEmoji
             }
-            if replyFileId != peer.backgroundEmojiId {
+            if replyFileId != baseReplyEmoji {
                 changes.insert(.replyFileId)
             }
             
@@ -465,9 +483,9 @@ final class UserAppearanceScreenComponent: Component {
             if case let .some(value) = self.updatedPeerProfileEmoji {
                 backgroundFileId = value
             } else {
-                backgroundFileId = peer.profileBackgroundEmojiId
+                backgroundFileId = baseProfileEmoji
             }
-            if backgroundFileId != peer.profileBackgroundEmojiId {
+            if backgroundFileId != baseProfileEmoji {
                 changes.insert(.backgroundFileId)
             }
             
@@ -475,9 +493,9 @@ final class UserAppearanceScreenComponent: Component {
             if case let .some(value) = self.updatedPeerStatus {
                 emojiStatus = value
             } else {
-                emojiStatus = peer.emojiStatus
+                emojiStatus = baseStatus
             }
-            if emojiStatus != peer.emojiStatus {
+            if emojiStatus != baseStatus {
                 changes.insert(.emojiStatus)
             }
                         
@@ -722,6 +740,45 @@ final class UserAppearanceScreenComponent: Component {
             if self.isApplyingSettings {
                 return
             }
+            if self.nexgramLocalMode {
+                let accountId = component.context.account.peerId.toInt64()
+                // Collectible username colors remain unavailable locally. A profile
+                // gift must be an exact entry in this account's local collection.
+                if self.selectedNameGift != nil
+                    || (resolvedState.changes.contains(.nameColor) && { if case .collectible = resolvedState.nameColor { return true }; return false }()) {
+                    let code = environment.strings.baseLanguageCode.lowercased()
+                    let russian = code == "ru" || code.hasPrefix("ru-")
+                    let alert = UIAlertController(title: russian ? "Только локальное оформление" : "Local appearance only", message: russian ? "Оформление подарком здесь пока не поддерживается. Серверный подарок не изменён." : "Gift appearance is not supported here yet. The server gift was not changed.", preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    environment.controller()?.present(alert, animated: true)
+                    return
+                }
+                if resolvedState.changes.contains(.nameColor), case let .preset(color) = resolvedState.nameColor {
+                    SGSimpleSettings.shared.setLocalNameColor(color.rawValue, accountId: accountId)
+                }
+                if resolvedState.changes.contains(.profileColor) {
+                    SGSimpleSettings.shared.setLocalProfileColor(resolvedState.profileColor?.rawValue, accountId: accountId)
+                }
+                if resolvedState.changes.contains(.replyFileId) {
+                    SGSimpleSettings.shared.setLocalNameBackgroundEmoji(resolvedState.replyFileId, accountId: accountId)
+                }
+                if resolvedState.changes.contains(.backgroundFileId) {
+                    SGSimpleSettings.shared.setLocalProfileBackgroundEmoji(resolvedState.backgroundFileId, accountId: accountId)
+                }
+                if resolvedState.changes.contains(.emojiStatus) {
+                    if let status = resolvedState.emojiStatus, case let .emoji(fileId) = status.content {
+                        SGSimpleSettings.shared.setLocalEmojiStatus(fileId, accountId: accountId)
+                    } else if let status = resolvedState.emojiStatus, case let .starGift(_, _, _, slug, _, _, _, _, _) = status.content {
+                        guard self.contentsData?.gifts.contains(where: { $0.slug.lowercased() == slug.lowercased() }) == true,
+                              let data = try? JSONEncoder().encode(status) else { return }
+                        SGSimpleSettings.shared.setLocalGiftStatusData(data, accountId: accountId)
+                    } else {
+                        SGSimpleSettings.shared.setLocalEmojiStatus(nil, accountId: accountId)
+                    }
+                }
+                self.environment?.controller()?.dismiss()
+                return
+            }
             if resolvedState.changes.isEmpty {
                 self.environment?.controller()?.dismiss()
                 return
@@ -962,6 +1019,26 @@ final class UserAppearanceScreenComponent: Component {
                 })
             }
             
+            let nexgramLocalSelection: ((TelegramMediaFile) -> Void)?
+            if self.nexgramLocalMode {
+                nexgramLocalSelection = { [weak self] file in
+                    guard let self else { return }
+                    self.cachedIconFiles[file.fileId.id] = file
+                    switch subject {
+                    case .status:
+                        self.updatedPeerStatus = .some(PeerEmojiStatus(content: .emoji(fileId: file.fileId.id), expirationDate: nil))
+                    case .reply:
+                        self.updatedPeerNameEmoji = .some(file.fileId.id)
+                        self.selectedNameGift = nil
+                    case .profile:
+                        self.updatedPeerProfileEmoji = .some(file.fileId.id)
+                        self.selectedProfileGift = nil
+                    }
+                    self.state?.updated(transition: .spring(duration: 0.4))
+                }
+            } else {
+                nexgramLocalSelection = nil
+            }
             let controller = EmojiStatusSelectionController(
                 context: component.context,
                 mode: mappedMode,
@@ -988,7 +1065,8 @@ final class UserAppearanceScreenComponent: Component {
                         return nil
                     }
                     return sourceView
-                }
+                },
+                localSelection: nexgramLocalSelection
             )
             self.emojiStatusSelectionController = controller
             environment.controller()?.present(controller, in: .window(.root))
@@ -1084,7 +1162,7 @@ final class UserAppearanceScreenComponent: Component {
             }
             
             if self.contentsDataDisposable == nil {
-                self.contentsDataDisposable = (ContentsData.get(context: component.context)
+                self.contentsDataDisposable = (ContentsData.get(context: component.context, localMode: self.nexgramLocalMode)
                 |> deliverOnMainQueue).start(next: { [weak self] contentsData in
                     guard let self else {
                         return
@@ -1279,7 +1357,9 @@ final class UserAppearanceScreenComponent: Component {
                         return (TelegramTextAttributes.URL, contents)
                     }
                 )
-                let previewFooterRawText = environment.strings.ProfileColorSetup_ProfileColorPreviewInfo.replacingOccurrences(of: " >]", with: "\u{00A0}>]")
+                let appearanceCode = environment.strings.baseLanguageCode.lowercased()
+                let appearanceRussian = appearanceCode == "ru" || appearanceCode.hasPrefix("ru-")
+                let previewFooterRawText = self.nexgramLocalMode ? (appearanceRussian ? "Только на этом iPhone. Серверный профиль и подписка Telegram не изменятся." : "Only on this iPhone. Your Telegram profile and subscription will not change.") : environment.strings.ProfileColorSetup_ProfileColorPreviewInfo.replacingOccurrences(of: " >]", with: "\u{00A0}>]")
                 let previewFooterText = NSMutableAttributedString(attributedString: parseMarkdownIntoAttributedString(previewFooterRawText, attributes: footerAttributes))
                 if let range = previewFooterText.string.range(of: ">"), let chevronImage = self.cachedChevronImage?.0 {
                     previewFooterText.addAttribute(.attachment, value: chevronImage, range: NSRange(range, in: previewFooterText.string))
@@ -1503,7 +1583,7 @@ final class UserAppearanceScreenComponent: Component {
                                             }
                                         }
                                         if let fileId, let patternFileId, let innerColor, let outerColor, let patternColor, let textColor {
-                                            if let resellAmounts = gift.resellAmounts, !resellAmounts.isEmpty {
+                                            if self.nexgramLocalMode || (gift.resellAmounts?.isEmpty == false) {
                                                 self.selectedProfileGift = gift
                                             } else {
                                                 self.selectedProfileGift = nil
@@ -1650,7 +1730,7 @@ final class UserAppearanceScreenComponent: Component {
                         header: nil,
                         footer: AnyComponent(MultilineTextComponent(
                             text: .plain(NSAttributedString(
-                                string: environment.strings.NameColor_ChatPreview_Description_Account,
+                                string: self.nexgramLocalMode ? (environment.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Локальный предпросмотр. Другие пользователи не видят эти изменения." : "Local preview. Other users do not see these changes.") : environment.strings.NameColor_ChatPreview_Description_Account,
                                 font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
                                 textColor: environment.theme.list.freeTextColor
                             )),
@@ -1806,7 +1886,9 @@ final class UserAppearanceScreenComponent: Component {
             let buttonBandInsets = environment.sideInsets(forBandFrom: availableSize.height - bottomInset - environment.safeInsets.bottom - 52.0, to: availableSize.height, containerHeight: availableSize.height)
             let buttonSideInset: CGFloat = buttonBandInsets.left + 36.0
             let buttonRightSideInset: CGFloat = buttonBandInsets.right + 36.0
-            var buttonTitle = environment.strings.ProfileColorSetup_ApplyStyle
+            let localCode = environment.strings.baseLanguageCode.lowercased()
+            let localRussian = localCode == "ru" || localCode.hasPrefix("ru-")
+            var buttonTitle = self.nexgramLocalMode ? (localRussian ? "Применить только на этом iPhone" : "Apply on this iPhone only") : environment.strings.ProfileColorSetup_ApplyStyle
             var buttonAttributedSubtitleString: NSMutableAttributedString?
             
             let selectedGift: StarGift.UniqueGift?
@@ -1818,7 +1900,7 @@ final class UserAppearanceScreenComponent: Component {
                 selectedGift = nil
             }
             
-            if let gift = selectedGift, let resellAmounts = gift.resellAmounts, let starsAmount = resellAmounts.first(where: { $0.currency == .stars }) {
+            if !self.nexgramLocalMode, let gift = selectedGift, let resellAmounts = gift.resellAmounts, let starsAmount = resellAmounts.first(where: { $0.currency == .stars }) {
                 let resellAmount: CurrencyAmount
                 if gift.resellForTonOnly {
                     resellAmount = resellAmounts.first(where: { $0.currency == .ton }) ?? starsAmount

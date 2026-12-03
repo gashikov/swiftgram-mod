@@ -188,9 +188,10 @@ func infoItems(
                 label = presentationData.strings.ContactInfo_PhoneLabelMobile
             }
             let showLocalExplanation: () -> Void = {
-                let lang = presentationData.strings.baseLanguageCode
-                interaction.getController()?.present(textAlertController(context: context, title: nil, text: i18n("Nexgram.LocalPhone.TapNotice", lang), actions: [
-                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_OK, action: {})
+                let lang = presentationData.strings.baseLanguageCode.lowercased()
+                let close = (lang == "ru" || lang.hasPrefix("ru-")) ? "Закрыть" : "Close"
+                interaction.getController()?.present(textAlertController(context: context, title: nil, text: formattedPhone, actions: [
+                    TextAlertAction(type: .genericAction, title: close, action: {})
                 ]), in: .window(.root))
             }
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: label, text: formattedPhone, textColor: .accent, action: { node, progress in

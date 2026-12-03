@@ -84,6 +84,11 @@ public class SGLocalizationManager {
         }
         #endif
         let sanitizedLocale = self.sanitizeLocale(locale)
+        // Bundled translations avoid unnecessary upstream network requests for
+        // the supported Nexgram languages. Other locales keep their old path.
+        if sanitizedLocale == "ru" || sanitizedLocale == "en" {
+            return
+        }
         guard let url = URL(string: self.getStringsUrl(for: sanitizedLocale)) else {
             SGLogger.shared.log("Strings", "Invalid URL for locale: \(sanitizedLocale)")
             return
@@ -120,9 +125,10 @@ public class SGLocalizationManager {
     }
 
     private func findLocalizedString(forKey key: String, inLocale locale: String) -> String? {
-        // Keep Nexgram's bundled Russian translations ahead of upstream web strings.
-        // Other locales retain the original web-first behaviour.
-        if locale == "ru", let string = self.localizations[locale]?[key], !string.isEmpty {
+        // Local Nexgram content must not be overwritten by stale upstream strings.
+        // Other non-Russian upstream keys retain their original web-first behaviour.
+        let nexgramOwnedKey = key.hasPrefix("Nexgram.") || key == "DeletedLog.Info" || key == "DeletedLog.Clear.Confirm"
+        if (locale == "ru" || locale == "en" || nexgramOwnedKey), let string = self.localizations[locale]?[key], !string.isEmpty {
             return string
         }
         if let string = self.webLocalizations[locale]?[key], !string.isEmpty {

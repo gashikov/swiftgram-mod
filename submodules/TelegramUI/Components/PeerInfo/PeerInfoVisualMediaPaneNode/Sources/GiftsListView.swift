@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import LottieSettings
 import AsyncDisplayKit
 import UIKit
@@ -39,6 +40,14 @@ final class GiftsListView: UIView {
     private let remainingSelectionCount: Int32
     
     private var dataDisposable: Disposable?
+    private var localGiftsDisposable: Disposable?
+    private let localGiftFetchDisposable = MetaDisposable()
+    private var localGifts: [NexgramLocalGift] = []
+    private var localGiftItems: [String: ComponentView<Empty>] = [:]
+    private let localGiftsTitle = UILabel()
+    private let localGiftsAddButton = UIButton(type: .system)
+    private let localGiftsCatalogButton = UIButton(type: .system)
+    private let localGiftsClearButton = UIButton(type: .system)
         
     weak var parentController: ViewController?
         
@@ -143,7 +152,25 @@ final class GiftsListView: UIView {
         }
         
         super.init(frame: .zero)
-                                        
+
+        self.localGiftsTitle.numberOfLines = 2
+        self.addSubview(self.localGiftsTitle)
+        self.addSubview(self.localGiftsAddButton)
+        self.addSubview(self.localGiftsCatalogButton)
+        self.addSubview(self.localGiftsClearButton)
+        self.localGiftsAddButton.addTarget(self, action: #selector(self.addLocalGiftPressed), for: .touchUpInside)
+        self.localGiftsCatalogButton.addTarget(self, action: #selector(self.localGiftCatalogPressed), for: .touchUpInside)
+        self.localGiftsClearButton.addTarget(self, action: #selector(self.clearLocalGiftsPressed), for: .touchUpInside)
+        if peerId == context.account.peerId && !canSelect && profileGifts.collectionId == nil {
+            self.localGiftsDisposable = (nexgramLocalGifts(account: context.account)
+            |> deliverOnMainQueue).start(next: { [weak self] gifts in
+                guard let self else { return }
+                self.localGifts = gifts
+                let _ = self.updateScrolling(transition: .immediate)
+                self.onContentUpdated()
+            })
+        }
+
         self.dataDisposable = combineLatest(
             queue: Queue.mainQueue(),
             profileGifts.state,
@@ -251,6 +278,74 @@ final class GiftsListView: UIView {
     
     deinit {
         self.dataDisposable?.dispose()
+        self.localGiftsDisposable?.dispose()
+        self.localGiftFetchDisposable.dispose()
+    }
+
+    @objc private func addLocalGiftPressed() {
+        guard let controller = self.parentController else { return }
+        let code = self.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased()
+        let russian = code == "ru" || code.hasPrefix("ru-")
+        let alert = UIAlertController(
+            title: russian ? "Добавить локальный подарок" : "Add a local gift",
+            message: russian ? "Вставьте точную ссылку t.me/nft/… или slug. Это не подтверждает владение." : "Enter the exact t.me/nft/… link or slug. This does not indicate ownership.",
+            preferredStyle: .alert
+        )
+        alert.addTextField { field in
+            field.placeholder = "https://t.me/nft/PlushPepe-1"
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+            field.keyboardType = .URL
+        }
+        alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: russian ? "Загрузить" : "Load", style: .default, handler: { [weak self, weak alert] _ in
+            guard let self, let input = alert?.textFields?.first?.text else { return }
+            self.localGiftsAddButton.isEnabled = false
+            self.localGiftFetchDisposable.set((nexgramFetchAndSaveLocalGift(account: self.context.account, input: input)
+            |> deliverOnMainQueue).start(next: { [weak self] result in
+                guard let self else { return }
+                self.localGiftsAddButton.isEnabled = true
+                let message: String
+                switch result {
+                case .saved:
+                    message = russian ? "Подарок добавлен только для просмотра на этом устройстве." : "The gift was added for local viewing only."
+                case .invalidOrMismatchedSlug:
+                    message = russian ? "Неверная ссылка или ответ не совпадает с запрошенным подарком." : "Invalid link or the response does not match the requested gift."
+                case .collectionFull:
+                    message = russian ? "Достигнут лимит в 256 локальных подарков." : "The 256 local gift limit has been reached."
+                case .fetchFailed:
+                    message = russian ? "Не удалось загрузить этот экземпляр из Telegram. Проверьте ссылку и подключение." : "Could not load this exact gift from Telegram. Check the link and connection."
+                case .encodingFailed:
+                    message = russian ? "Не удалось сохранить подарок на устройстве." : "Could not save the gift on this device."
+                }
+                let resultAlert = UIAlertController(title: russian ? "Локальные подарки" : "Local gifts", message: message, preferredStyle: .alert)
+                resultAlert.addAction(UIAlertAction(title: "OK", style: .default))
+                self.parentController?.present(resultAlert, animated: true)
+            }))
+        }))
+        controller.present(alert, animated: true)
+    }
+
+    @objc private func localGiftCatalogPressed() {
+        guard let controller = self.parentController else { return }
+        let catalogue = NexgramGiftCatalogController(context: self.context)
+        controller.present(UINavigationController(rootViewController: catalogue), animated: true)
+    }
+
+    @objc private func clearLocalGiftsPressed() {
+        guard let controller = self.parentController else { return }
+        let code = self.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased()
+        let russian = code == "ru" || code.hasPrefix("ru-")
+        let alert = UIAlertController(title: russian ? "Очистить локальные подарки?" : "Clear local gifts?", message: russian ? "Будут удалены только локальные записи этого аккаунта. Подарки Telegram не изменятся." : "Only local records for this account will be removed. Telegram gifts will not change.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: russian ? "Очистить" : "Clear", style: .destructive, handler: { [weak self] _ in
+            guard let self else { return }
+            self.localGiftFetchDisposable.set(nil)
+            self.localGiftsAddButton.isEnabled = true
+            SGSimpleSettings.shared.setLocalGiftStatusData(nil, accountId: self.context.account.peerId.toInt64())
+            let _ = nexgramClearLocalGifts(account: self.context.account).start()
+        }))
+        controller.present(alert, animated: true)
     }
         
     func item(at point: CGPoint) -> (AnyHashable, ComponentView<Empty>)? {
@@ -1044,7 +1139,77 @@ final class GiftsListView: UIView {
                 })
             }
         }
-                        
+
+        // This section is separate from real server gifts and never creates server references.
+        let showLocal = self.peerId == self.context.account.peerId && !self.canSelect
+            && self.profileGifts.collectionId == nil && !self.isReordering
+            && self.profileGifts.currentState.map { $0.filter == .All } == true
+        self.localGiftsTitle.isHidden = !showLocal
+        self.localGiftsAddButton.isHidden = !showLocal
+        self.localGiftsCatalogButton.isHidden = !showLocal
+        self.localGiftsClearButton.isHidden = !showLocal || self.localGifts.isEmpty
+        var validLocalSlugs = Set<String>()
+        if showLocal {
+            let code = presentationData.strings.baseLanguageCode.lowercased()
+            let russian = code == "ru" || code.hasPrefix("ru-")
+            self.localGiftsTitle.font = Font.medium(14.0)
+            self.localGiftsTitle.textColor = presentationData.theme.list.itemSecondaryTextColor
+            self.localGiftsTitle.text = russian ? "Локальная коллекция · только на этом iPhone\nНе подтверждает владение" : "Local collection · only on this iPhone\nDoes not indicate ownership"
+            self.localGiftsAddButton.setTitle(russian ? "+ Добавить локально" : "+ Add locally", for: .normal)
+            self.localGiftsCatalogButton.setTitle(russian ? "Каталог и поиск" : "Browse catalogue", for: .normal)
+            self.localGiftsClearButton.setTitle(russian ? "Очистить" : "Clear", for: .normal)
+            self.localGiftsAddButton.titleLabel?.font = Font.medium(15.0)
+            self.localGiftsCatalogButton.titleLabel?.font = Font.medium(15.0)
+            self.localGiftsClearButton.titleLabel?.font = Font.regular(14.0)
+            self.localGiftsAddButton.tintColor = presentationData.theme.list.itemAccentColor
+            self.localGiftsCatalogButton.tintColor = presentationData.theme.list.itemAccentColor
+            self.localGiftsClearButton.tintColor = presentationData.theme.list.itemAccentColor
+            let sectionX = params.sideInset + 16.0
+            let sectionWidth = max(0.0, size.width - sectionX * 2.0)
+            contentHeight = max(contentHeight, topInset + 8.0) + 16.0
+            self.localGiftsTitle.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 42.0)
+            contentHeight += 46.0
+            self.localGiftsAddButton.frame = CGRect(x: sectionX, y: contentHeight, width: max(0.0, sectionWidth - 92.0), height: 44.0)
+            self.localGiftsAddButton.contentHorizontalAlignment = .left
+            self.localGiftsClearButton.frame = CGRect(x: sectionX + max(0.0, sectionWidth - 88.0), y: contentHeight, width: min(88.0, sectionWidth), height: 44.0)
+            contentHeight += 44.0
+            self.localGiftsCatalogButton.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 44.0)
+            self.localGiftsCatalogButton.contentHorizontalAlignment = .left
+            contentHeight += 52.0
+            let localWidth = (sectionWidth - optionSpacing * CGFloat(defaultItemsInRow - 1)) / CGFloat(defaultItemsInRow)
+            let localSize = CGSize(width: localWidth, height: localWidth)
+            for (localIndex, record) in self.localGifts.enumerated() {
+                let row = localIndex / defaultItemsInRow
+                let column = localIndex % defaultItemsInRow
+                let frame = CGRect(x: sectionX + CGFloat(column) * (localWidth + optionSpacing), y: contentHeight + CGFloat(row) * (localWidth + optionSpacing), width: localSize.width, height: localSize.height)
+                if visibleBounds.intersects(frame) {
+                    let slug = record.gift.slug.lowercased()
+                    validLocalSlugs.insert(slug)
+                    let item: ComponentView<Empty>
+                    if let current = self.localGiftItems[slug] {
+                        item = current
+                    } else {
+                        item = ComponentView<Empty>()
+                        self.localGiftItems[slug] = item
+                    }
+                    let _ = item.update(transition: transition, component: AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: presentationData, record: record, localBadge: russian ? "Локально" : "Local", openLocalDetails: { [weak self] in
+                        guard let self, let controller = self.parentController, let currentPresentationData = self.currentParams?.presentationData else { return }
+                        nexgramPresentLocalGiftDetails(context: self.context, controller: controller, presentationData: currentPresentationData, record: record)
+                    })), environment: {}, containerSize: localSize)
+                    if let view = item.view {
+                        if view.superview == nil { self.addSubview(view) }
+                        transition.setFrame(view: view, frame: frame)
+                    }
+                }
+            }
+            if !self.localGifts.isEmpty {
+                contentHeight += CGFloat((self.localGifts.count + defaultItemsInRow - 1) / defaultItemsInRow) * (localWidth + optionSpacing)
+            }
+            contentHeight += 16.0
+        }
+        for slug in Array(self.localGiftItems.keys) where !validLocalSlugs.contains(slug) {
+            self.localGiftItems.removeValue(forKey: slug)?.view?.removeFromSuperview()
+        }
         return contentHeight
     }
         

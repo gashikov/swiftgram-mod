@@ -122,6 +122,7 @@ private enum SGBoolSetting: String {
     case bypassIOSRestrictions
     case hideSponsoredMessages
     case newLocalPremiumUI
+    case nexgramDeletionAlerts
     case ghostModeAll
     case hideBlockedUsers
 }
@@ -149,6 +150,7 @@ private enum SGDisclosureLink: String {
     case contentSettings
     case languageSettings
     case localPhoneNumber
+    case resetLocalProfile
     case localAdvancedFeatures
     case localEmojiStatus
     case resetLocalEmojiStatus
@@ -168,7 +170,7 @@ private struct SGSettingsControllerState: Equatable {
 
 private typealias SGControllerEntry = SGItemListUIEntry<SGControllerSection, SGBoolSetting, SGSliderSetting, SGOneFromManySetting, SGDisclosureLink, AnyHashable>
 
-private func SGControllerEntries(presentationData: PresentationData, callListSettings: CallListSettings, experimentalUISettings: ExperimentalUISettings, appConfiguration: AppConfiguration, nameColors: PeerNameColors, state: SGSettingsControllerState) -> [SGControllerEntry] {
+private func SGControllerEntries(presentationData: PresentationData, callListSettings: CallListSettings, experimentalUISettings: ExperimentalUISettings, appConfiguration: AppConfiguration, nameColors: PeerNameColors, accountId: Int64, state: SGSettingsControllerState) -> [SGControllerEntry] {
     
     let lang = presentationData.strings.baseLanguageCode
     let strings = presentationData.strings
@@ -237,12 +239,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.toggle(id: id.count, section: .stories, settingName: .disableSwipeToRecordStory, value: SGSimpleSettings.shared.disableSwipeToRecordStory, text: i18n("Settings.Stories.DisableSwipeToRecord", lang), enabled: true))
     entries.append(.toggle(id: id.count, section: .stories, settingName: .warnOnStoriesOpen, value: SGSimpleSettings.shared.warnOnStoriesOpen, text: i18n("Settings.Stories.WarnBeforeView", lang), enabled: true))
     entries.append(.toggle(id: id.count, section: .stories, settingName: .showRepostToStory, value: SGSimpleSettings.shared.showRepostToStoryV2, text: strings.Share_RepostToStory.replacingOccurrences(of: "\n", with: " "), enabled: true))
-    if SGSimpleSettings.shared.canUseStealthMode {
-        entries.append(.toggle(id: id.count, section: .stories, settingName: .storyStealthMode, value: SGSimpleSettings.shared.storyStealthMode, text: strings.Story_StealthMode_Title, enabled: true))
-        entries.append(.notice(id: id.count, section: .stories, text: strings.Story_StealthMode_ControlText))
-    } else {
-        id.increment(2)
-    }
+    // Hide the old local pseudo-stealth switch. The story menu uses Telegram's mode.
+    id.increment(2)
 
     
     entries.append(.header(id: id.count, section: .translation, text: strings.Localization_TranslateMessages.uppercased(), badge: nil))
@@ -343,14 +341,16 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     if SGSimpleSettings.shared.newLocalPremiumUI {
         entries.append(.disclosure(id: id.count, section: .mod, link: .localPhoneNumber, text: i18n("Nexgram.LocalPhone.Title", lang)))
         entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalPhone.Notice", lang)))
+        entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalProfile, text: i18n("Nexgram.ResetLocalProfile.Title", lang)))
     }
     entries.append(.toggle(id: id.count, section: .mod, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .mod, settingName: .nexgramDeletionAlerts, value: SGSimpleSettings.shared.nexgramDeletionAlertsEnabled(accountId: accountId), text: i18n("Nexgram.DeletionAlerts.Title", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.DeletionAlerts.Notice", lang)))
     entries.append(.disclosure(id: id.count, section: .mod, link: .deletedMessagesLog, text: i18n("DeletedLog.Title", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ignoreProtectedContent, value: SGSimpleSettings.shared.ignoreProtectedContent, text: i18n("Settings.Mod.IgnoreProtected", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.IgnoreProtected.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .stealthViewOnce, value: SGSimpleSettings.shared.stealthViewOnce, text: i18n("Settings.Mod.StealthViewOnce", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.StealthViewOnce.Notice", lang)))
+    // View-once consumption remains standard; do not offer stealth for it.
     entries.append(.toggle(id: id.count, section: .mod, settingName: .showDeletedBadge, value: SGSimpleSettings.shared.showDeletedBadge, text: i18n("Settings.Mod.DeletedBadge", lang), enabled: true))
     entries.append(.oneFromManySelector(id: id.count, section: .mod, settingName: .deletedBadgeText, text: i18n("Settings.Mod.DeletedBadge.Label", lang), value: i18n("Settings.Mod.DeletedBadge.Label.\(SGSimpleSettings.shared.deletedBadgeText)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
     entries.append(.oneFromManySelector(id: id.count, section: .mod, settingName: .deletedBadgeColor, text: i18n("Settings.Mod.DeletedBadge.Color", lang), value: i18n("Settings.Mod.DeletedBadge.Color.\(SGSimpleSettings.shared.deletedBadgeColor)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
@@ -370,7 +370,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
         entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalAppearance.Notice", lang)))
     }
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
-    let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode
+    let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.All.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostReadReceipts, value: SGSimpleSettings.shared.ghostReadReceipts, text: i18n("Settings.Mod.Ghost.ReadReceipts", lang), enabled: true))
@@ -581,6 +581,9 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
         // MARK: Swiftgram Mod
         case .keepDeletedMessages:
             SGSimpleSettings.shared.keepDeletedMessages = value
+        case .nexgramDeletionAlerts:
+            SGSimpleSettings.shared.setNexgramDeletionAlertsEnabled(value, accountId: context.account.peerId.toInt64())
+            simplePromise.set(true)
         case .ignoreProtectedContent:
             SGSimpleSettings.shared.ignoreProtectedContent = value
         case .stealthViewOnce:
@@ -617,7 +620,6 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             SGSimpleSettings.shared.ghostReadReceipts = value
             SGSimpleSettings.shared.ghostTyping = value
             SGSimpleSettings.shared.ghostOnlineStatus = value
-            SGSimpleSettings.shared.storyStealthMode = value
             SGSimpleSettings.shared.synchronizeShared()
             simplePromise.set(true) // Refresh the individual ghost toggles
         }
@@ -815,6 +817,17 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             case .localPhoneNumber:
                 guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
                 presentLocalPhoneInput?()
+            case .resetLocalProfile:
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let lang = presentationData.strings.baseLanguageCode
+                let accountId = context.account.peerId.toInt64()
+                presentControllerImpl?(textAlertController(context: context, title: i18n("Nexgram.ResetLocalProfile.Title", lang), text: i18n("Nexgram.ResetLocalProfile.Confirm", lang), actions: [
+                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                    TextAlertAction(type: .destructiveAction, title: i18n("Nexgram.ResetLocalProfile.Action", lang), action: {
+                        SGSimpleSettings.shared.resetNexgramLocalProfile(accountId: accountId)
+                        simplePromise.set(true)
+                    })
+                ]), nil)
             case .deletedMessagesLog:
                 pushControllerImpl?(sgDeletedMessagesLogController(context: context))
             case .localAdvancedFeatures:
@@ -893,7 +906,7 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
         let callListSettings: CallListSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.callListSettings]?.get(CallListSettings.self) ?? CallListSettings.defaultSettings
         let experimentalUISettings: ExperimentalUISettings = sharedData.entries[ApplicationSpecificSharedDataKeys.experimentalUISettings]?.get(ExperimentalUISettings.self) ?? ExperimentalUISettings.defaultSettings
         
-        let entries = SGControllerEntries(presentationData: presentationData, callListSettings: callListSettings, experimentalUISettings: experimentalUISettings, appConfiguration: appConfiguration, nameColors: PeerNameColors.with(availableReplyColors: availableReplyColors, availableProfileColors: availableProfileColors), state: state)
+        let entries = SGControllerEntries(presentationData: presentationData, callListSettings: callListSettings, experimentalUISettings: experimentalUISettings, appConfiguration: appConfiguration, nameColors: PeerNameColors.with(availableReplyColors: availableReplyColors, availableProfileColors: availableProfileColors), accountId: context.account.peerId.toInt64(), state: state)
         
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Nexgram"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         

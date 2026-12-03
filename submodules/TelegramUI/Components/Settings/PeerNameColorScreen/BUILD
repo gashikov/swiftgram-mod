@@ -10,6 +10,7 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
         "//submodules/ContextUI",
         "//submodules/AsyncDisplayKit",
         "//submodules/LottieSettings:LottieSettings",

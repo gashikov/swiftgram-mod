@@ -17,8 +17,13 @@ private func sgMarkMessagesAsDeleted(postbox: Postbox, messageIds: [MessageId]) 
     let _ = (postbox.transaction { transaction -> Void in
         for id in messageIds {
             if let message = transaction.getMessage(id) {
+                // Never retain view-once or self-destructing media in anti-revoke.
+                if message.containsSecretMedia || message.minAutoremoveOrClearTimeout == viewOnceTimeout {
+                    transaction.deleteMessages([id], forEachMedia: nil)
+                    continue
+                }
                 if !message.attributes.contains(where: { $0 is SGDeletedMessageAttribute }) {
-                    sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp)
+                    sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp, detectedRemoteDeletion: true)
                     transaction.updateMessage(id, update: { current in
                         var storeForwardInfo: StoreMessageForwardInfo?
                         if let forwardInfo = current.forwardInfo {
@@ -41,8 +46,13 @@ private func sgMarkMessagesAsDeletedWithGlobalIds(postbox: Postbox, globalIds: [
         let messageIds = transaction.messageIdsForGlobalIds(globalIds)
         for id in messageIds {
             if let message = transaction.getMessage(id) {
+                // Never retain view-once or self-destructing media in anti-revoke.
+                if message.containsSecretMedia || message.minAutoremoveOrClearTimeout == viewOnceTimeout {
+                    transaction.deleteMessages([id], forEachMedia: nil)
+                    continue
+                }
                 if !message.attributes.contains(where: { $0 is SGDeletedMessageAttribute }) {
-                    sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp)
+                    sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp, detectedRemoteDeletion: true)
                     transaction.updateMessage(id, update: { current in
                         var storeForwardInfo: StoreMessageForwardInfo?
                         if let forwardInfo = current.forwardInfo {
