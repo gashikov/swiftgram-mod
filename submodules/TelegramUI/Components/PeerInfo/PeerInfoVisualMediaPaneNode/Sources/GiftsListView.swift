@@ -294,7 +294,7 @@ final class GiftsListView: UIView {
         let code = self.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased()
         let russian = code == "ru" || code.hasPrefix("ru-")
         let alert = UIAlertController(
-            title: russian ? "Добавить локальный подарок" : "Add a local gift",
+            title: russian ? "Добавить подарок" : "Add a gift",
             message: russian ? "Вставьте точную ссылку t.me/nft/… или slug. Это не подтверждает владение." : "Enter the exact t.me/nft/… link or slug. This does not indicate ownership.",
             preferredStyle: .alert
         )
@@ -315,17 +315,17 @@ final class GiftsListView: UIView {
                 let message: String
                 switch result {
                 case .saved:
-                    message = russian ? "Подарок добавлен только для просмотра на этом устройстве." : "The gift was added for local viewing only."
+                    message = russian ? "Подарок добавлен для просмотра." : "The gift was added for viewing."
                 case .invalidOrMismatchedSlug:
                     message = russian ? "Неверная ссылка или ответ не совпадает с запрошенным подарком." : "Invalid link or the response does not match the requested gift."
                 case .collectionFull:
-                    message = russian ? "Достигнут лимит в 256 локальных подарков." : "The 256 local gift limit has been reached."
+                    message = russian ? "Достигнут лимит в 256 подарков." : "The 256 gift limit has been reached."
                 case .fetchFailed:
                     message = russian ? "Не удалось загрузить этот экземпляр из Telegram. Проверьте ссылку и подключение." : "Could not load this exact gift from Telegram. Check the link and connection."
                 case .encodingFailed:
                     message = russian ? "Не удалось сохранить подарок на устройстве." : "Could not save the gift on this device."
                 }
-                let resultAlert = UIAlertController(title: russian ? "Локальные подарки" : "Local gifts", message: message, preferredStyle: .alert)
+                let resultAlert = UIAlertController(title: russian ? "Подарки" : "Gifts", message: message, preferredStyle: .alert)
                 resultAlert.addAction(UIAlertAction(title: "OK", style: .default))
                 self.parentController?.present(resultAlert, animated: true)
             }))
@@ -343,7 +343,7 @@ final class GiftsListView: UIView {
         guard let controller = self.parentController else { return }
         let code = self.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased()
         let russian = code == "ru" || code.hasPrefix("ru-")
-        let alert = UIAlertController(title: russian ? "Очистить локальные подарки?" : "Clear local gifts?", message: russian ? "Будут удалены только локальные записи этого аккаунта. Подарки Telegram не изменятся." : "Only local records for this account will be removed. Telegram gifts will not change.", preferredStyle: .alert)
+        let alert = UIAlertController(title: russian ? "Очистить подарки?" : "Clear gifts?", message: russian ? "Будут удалены записи коллекции. Подарки Telegram не изменятся." : "Collection entries will be removed. Telegram gifts will not change.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
         alert.addAction(UIAlertAction(title: russian ? "Очистить" : "Clear", style: .destructive, handler: { [weak self] _ in
             guard let self else { return }
@@ -1162,8 +1162,8 @@ final class GiftsListView: UIView {
             let russian = code == "ru" || code.hasPrefix("ru-")
             self.localGiftsTitle.font = Font.medium(14.0)
             self.localGiftsTitle.textColor = presentationData.theme.list.itemSecondaryTextColor
-            self.localGiftsTitle.text = russian ? "Локальная коллекция · только на этом iPhone\nНе подтверждает владение" : "Local collection · only on this iPhone\nDoes not indicate ownership"
-            self.localGiftsAddButton.setTitle(russian ? "+ Добавить локально" : "+ Add locally", for: .normal)
+            self.localGiftsTitle.text = russian ? "Коллекция" : "Collection"
+            self.localGiftsAddButton.setTitle(russian ? "+ Добавить" : "+ Add", for: .normal)
             self.localGiftsCatalogButton.setTitle(russian ? "Каталог и поиск" : "Browse catalogue", for: .normal)
             self.localGiftsClearButton.setTitle(russian ? "Очистить" : "Clear", for: .normal)
             self.localGiftsAddButton.titleLabel?.font = Font.medium(15.0)
@@ -1202,7 +1202,7 @@ final class GiftsListView: UIView {
                         item = ComponentView<Empty>()
                         self.localGiftItems[slug] = item
                     }
-                    let _ = item.update(transition: transition, component: AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: presentationData, record: record, localBadge: russian ? "Локально" : "Local", openLocalDetails: { [weak self] in
+                    let _ = item.update(transition: transition, component: AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: presentationData, record: record, localBadge: russian ? "" : "", openLocalDetails: { [weak self] in
                         guard let self, let controller = self.parentController, let currentPresentationData = self.currentParams?.presentationData else { return }
                         nexgramPresentLocalGiftDetails(context: self.context, controller: controller, presentationData: currentPresentationData, record: record)
                     })), environment: {}, containerSize: localSize)

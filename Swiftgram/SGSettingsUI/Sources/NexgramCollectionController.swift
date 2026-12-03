@@ -40,7 +40,7 @@ final class NexgramCollectionController: UITableViewController {
     }
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         switch section {
-        case 0: return self.russian ? "ЛОКАЛЬНАЯ КОЛЛЕКЦИЯ" : "LOCAL COLLECTION"
+        case 0: return self.russian ? "КОЛЛЕКЦИЯ" : "COLLECTION"
         case 1: return self.russian ? "Подарки" : "Gifts"
         default: return self.russian ? "Имена" : "Usernames"
         }
@@ -63,7 +63,7 @@ final class NexgramCollectionController: UITableViewController {
                 cell.selectionStyle = .none
             case 1: cell.textLabel?.text = self.russian ? "Добавить подарок по ссылке" : "Add gift by link"
             case 2: cell.textLabel?.text = self.russian ? "Каталог подарков" : "Gift catalogue"
-            default: cell.textLabel?.text = self.russian ? "Добавить локальное @имя" : "Add local @username"
+            default: cell.textLabel?.text = self.russian ? "Добавить @имя" : "Add @username"
             }
         } else if indexPath.section == 1 {
             let record = self.gifts[indexPath.row]
@@ -74,7 +74,7 @@ final class NexgramCollectionController: UITableViewController {
         } else {
             let names = SGSimpleSettings.shared.nexgramLocalUsernames(accountId: self.accountId)
             cell.textLabel?.text = "@" + names[indexPath.row]
-            cell.detailTextLabel?.text = self.russian ? "Только локально" : "Local only"
+            cell.detailTextLabel?.text = self.russian ? "" : ""
         }
         return cell
     }
@@ -94,7 +94,7 @@ final class NexgramCollectionController: UITableViewController {
             self.manageGift(self.gifts[indexPath.row])
         } else {
             let name = SGSimpleSettings.shared.nexgramLocalUsernames(accountId: self.accountId)[indexPath.row]
-            let sheet = UIAlertController(title: "@" + name, message: self.russian ? "Локальная запись, не публичный адрес." : "Local entry, not a public address.", preferredStyle: .actionSheet)
+            let sheet = UIAlertController(title: "@" + name, message: self.russian ? "Имя не является публичным адресом." : "Not a public address.", preferredStyle: .actionSheet)
             sheet.addAction(UIAlertAction(title: self.russian ? "Удалить" : "Remove", style: .destructive, handler: { [weak self] _ in
                 guard let self else { return }
                 SGSimpleSettings.shared.removeNexgramLocalUsername(name, accountId: self.accountId)
@@ -106,7 +106,7 @@ final class NexgramCollectionController: UITableViewController {
         }
     }
     private func addUsername() {
-        let alert = UIAlertController(title: self.russian ? "Добавить локальное @имя" : "Add local @username", message: self.russian ? "Имя не станет вашим публичным адресом." : "This will not make the username yours.", preferredStyle: .alert)
+        let alert = UIAlertController(title: self.russian ? "Добавить @имя" : "Add @username", message: self.russian ? "Имя не станет вашим публичным адресом." : "This will not make the username yours.", preferredStyle: .alert)
         alert.addTextField { $0.placeholder = "@username"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
         alert.addAction(UIAlertAction(title: self.russian ? "Отмена" : "Cancel", style: .cancel))
         alert.addAction(UIAlertAction(title: self.russian ? "Добавить" : "Add", style: .default, handler: { [weak self, weak alert] _ in
@@ -128,7 +128,7 @@ final class NexgramCollectionController: UITableViewController {
             self.fetchDisposable.set((nexgramFetchAndSaveLocalGift(account: self.context.account, input: input) |> deliverOnMainQueue).start(next: { [weak self] result in
                 guard let self else { return }
                 switch result {
-                case .saved: self.message(self.russian ? "Подарок добавлен локально." : "Gift added locally.")
+                case .saved: self.message(self.russian ? "Подарок добавлен." : "Gift added.")
                 default: self.message(self.russian ? "Не удалось добавить подарок. Проверьте ссылку и соединение." : "Could not add the gift. Check the link and connection.")
                 }
             }))
@@ -136,7 +136,7 @@ final class NexgramCollectionController: UITableViewController {
         self.present(alert, animated: true)
     }
     private func manageGift(_ record: NexgramLocalGift) {
-        let alert = UIAlertController(title: "\(record.gift.title) #\(record.gift.number)", message: self.russian ? "Настройки локального экземпляра" : "Local instance settings", preferredStyle: .alert)
+        let alert = UIAlertController(title: "\(record.gift.title) #\(record.gift.number)", message: self.russian ? "Настройки экземпляра" : "Item settings", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: record.pinned ? (self.russian ? "Открепить" : "Unpin") : (self.russian ? "Закрепить" : "Pin"), style: .default, handler: { [weak self] _ in
             guard let self else { return }
             let _ = nexgramSetLocalGiftPinned(account: self.context.account, slug: record.gift.slug, pinned: !record.pinned).start()

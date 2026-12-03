@@ -48,7 +48,7 @@ private final class NexgramCollectibleCard: UIViewController {
         self.details.textAlignment = .center
         self.details.text = self.russian ? "Загрузка данных о покупке…" : "Loading purchase data…"
         let disclaimer = UILabel()
-        disclaimer.text = self.russian ? "Локальное отображение. Не подтверждает владение и не изменяет профиль Telegram." : "Local display only. Does not indicate ownership or change your Telegram profile."
+        disclaimer.text = self.russian ? "Владение не подтверждается." : "Ownership is not confirmed."
         disclaimer.textColor = .secondaryLabel
         disclaimer.font = .preferredFont(forTextStyle: .footnote)
         disclaimer.textAlignment = .center

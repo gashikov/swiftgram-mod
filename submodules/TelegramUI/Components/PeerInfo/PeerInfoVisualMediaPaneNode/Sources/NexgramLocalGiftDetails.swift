@@ -138,7 +138,7 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
         for (name, value) in attributes { self.addTableRow(table, name: name, value: value) }
 
         let disclaimer = UILabel()
-        disclaimer.text = self.russian ? "Только на этом iPhone. Реальный владелец не меняется." : "Only on this iPhone. The real owner is unchanged."
+        disclaimer.text = self.russian ? "Реальный владелец не меняется." : "The real owner is unchanged."
         disclaimer.font = .preferredFont(forTextStyle: .footnote)
         disclaimer.textColor = self.presentationData.theme.list.itemSecondaryTextColor
         disclaimer.numberOfLines = 0
@@ -184,7 +184,7 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
     }
 
     @objc private func cannotTransfer() {
-        self.showError(self.russian ? "Это подарок из вашей локальной коллекции. Передать или продать его нельзя." : "This gift is in your local collection. It cannot be transferred or sold.")
+        self.showError(self.russian ? "Передача и продажа недоступны." : "Transfer and sale are unavailable.")
     }
 
     @objc private func moreActions() {
@@ -219,7 +219,7 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
         let size = self.giftContainer.bounds.size
         let component: AnyComponent<Empty>
         if UIAccessibility.isReduceMotionEnabled {
-            component = AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: self.presentationData, record: self.record, localBadge: self.russian ? "Локально" : "Local", openLocalDetails: {}))
+            component = AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: self.presentationData, record: self.record, localBadge: self.russian ? "" : "", openLocalDetails: {}))
         } else {
             // The same model, pattern and backdrop renderer as the real gift screen.
             component = AnyComponent(GiftCompositionComponent(context: self.context, theme: self.presentationData.theme, subject: .unique(nil, self.record.gift)))
@@ -254,7 +254,7 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
 
     @objc private func applyAppearance() {
         guard SGSimpleSettings.shared.newLocalPremiumUI else {
-            self.showError(self.russian ? "Сначала включите локальное оформление в настройках Nexgram." : "First enable local appearance in Nexgram settings.")
+            self.showError(self.russian ? "Сначала включите оформление Premium в настройках Nexgram." : "First enable Premium appearance in Nexgram settings.")
             return
         }
         var model: TelegramMediaFile?

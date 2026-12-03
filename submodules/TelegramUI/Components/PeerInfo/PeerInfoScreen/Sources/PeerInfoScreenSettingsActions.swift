@@ -425,7 +425,7 @@ private final class NexgramLocalPremiumController: UIViewController {
         star.textColor = .systemPurple
         star.textAlignment = .center
         let title = UILabel()
-        title.text = self.russian ? "Оформление Premium активно на этом iPhone" : "Premium appearance is active on this iPhone"
+        title.text = self.russian ? "Оформление Premium" : "Premium appearance"
         title.font = .preferredFont(forTextStyle: .title2)
         title.textAlignment = .center
         title.numberOfLines = 0
@@ -436,7 +436,7 @@ private final class NexgramLocalPremiumController: UIViewController {
         description.textAlignment = .center
         description.numberOfLines = 0
         let features = UILabel()
-        features.text = self.russian ? "★  Локальный статус и оформление профиля\n★  Цвета и фон профиля\n★  Коллекция подарков для просмотра" : "★  Local profile status and appearance\n★  Profile colors and background\n★  Local gift viewing collection"
+        features.text = self.russian ? "★  Статус и оформление профиля\n★  Цвета и фон профиля\n★  Коллекция подарков для просмотра" : "★  Profile status and appearance\n★  Profile colors and background\n★  Gift viewing collection"
         features.font = .preferredFont(forTextStyle: .body)
         features.textAlignment = .left
         features.numberOfLines = 0

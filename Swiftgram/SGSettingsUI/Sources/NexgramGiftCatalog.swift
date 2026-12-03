@@ -170,7 +170,7 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
     }
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         guard section == 0 else { return nil }
-        return self.russian ? "Выбор добавит точный экземпляр только для просмотра. Поиск работает среди загруженных экземпляров, а не по всей коллекции Telegram." : "Choosing an item adds that exact instance for local viewing only. Search covers loaded listings, not all Telegram gifts."
+        return self.russian ? "Выбор добавит точный экземпляр только для просмотра. Поиск работает среди загруженных экземпляров, а не по всей коллекции Telegram." : "Choosing an item adds that exact instance for viewing. Search covers loaded listings, not all Telegram gifts."
     }
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         if indexPath.section == 1 {
@@ -202,7 +202,7 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
         }
         guard !self.isFetching else { return }
         let gift = self.visible[indexPath.row]
-        let alert = UIAlertController(title: "\(gift.title) #\(gift.number)", message: self.russian ? "Добавить только для просмотра на этом iPhone? Владение не подтверждается, покупка не выполняется." : "Add for viewing on this iPhone only? This does not indicate ownership and makes no purchase.", preferredStyle: .alert)
+        let alert = UIAlertController(title: "\(gift.title) #\(gift.number)", message: self.russian ? "Добавить для просмотра? Владение не подтверждается, покупка не выполняется." : "Add for viewing? This does not indicate ownership and makes no purchase.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: self.russian ? "Отмена" : "Cancel", style: .cancel))
         alert.addAction(UIAlertAction(title: self.russian ? "Добавить" : "Add", style: .default, handler: { [weak self] _ in
             guard let self else { return }
@@ -214,7 +214,7 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
                 let message: String
                 switch result {
                 case .saved:
-                    message = self.russian ? "Добавлено в локальную коллекцию." : "Added to the local collection."
+                    message = self.russian ? "Добавлено в коллекцию." : "Added to the collection."
                 case .collectionFull:
                     message = self.russian ? "Достигнут лимит в 256 подарков." : "The 256-gift limit has been reached."
                 case .invalidOrMismatchedSlug:
@@ -222,9 +222,9 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
                 case .fetchFailed:
                     message = self.russian ? "Не удалось загрузить выбранный экземпляр." : "Could not load the selected instance."
                 case .encodingFailed:
-                    message = self.russian ? "Не удалось сохранить локальную запись." : "Could not save the local record."
+                    message = self.russian ? "Не удалось сохранить запись." : "Could not save the record."
                 }
-                let resultAlert = UIAlertController(title: self.russian ? "Локальные подарки" : "Local gifts", message: message, preferredStyle: .alert)
+                let resultAlert = UIAlertController(title: self.russian ? "Подарки" : "Gifts", message: message, preferredStyle: .alert)
                 resultAlert.addAction(UIAlertAction(title: "OK", style: .default))
                 self.present(resultAlert, animated: true)
             }))

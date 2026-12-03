@@ -203,7 +203,7 @@ func infoItems(
             let accountId = context.account.peerId.toInt64()
             for (index, localName) in SGSimpleSettings.shared.nexgramLocalUsernames(accountId: accountId).enumerated() {
                 let isRussian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13000 + index, label: isRussian ? "Локальное имя" : "Local username", text: "@" + localName, textColor: .accent, action: { _, _ in
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13000 + index, label: isRussian ? "Имя пользователя" : "Username", text: "@" + localName, textColor: .accent, action: { _, _ in
                     guard let controller = interaction.getController() else { return }
                     nexgramPresentCollectibleCard(context: context, controller: controller, value: localName, isPhone: false)
                 }, longTapAction: nil, contextAction: nil, requestLayout: { animated in
@@ -212,9 +212,9 @@ func infoItems(
             }
             if SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: accountId) {
                 let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 13999, text: russian ? "+ Добавить локальное имя" : "+ Add local username", color: .accent, action: {
+                items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 13999, text: russian ? "+ Добавить имя" : "+ Add username", color: .accent, action: {
                     guard let controller = interaction.getController() else { return }
-                    let alert = UIAlertController(title: russian ? "Локальное имя" : "Local username", message: russian ? "Это не изменит ваш публичный адрес." : "This does not change your public address.", preferredStyle: .alert)
+                    let alert = UIAlertController(title: russian ? "Имя пользователя" : "Username", message: russian ? "Это не изменит ваш публичный адрес." : "This does not change your public address.", preferredStyle: .alert)
                     alert.addTextField { $0.placeholder = "@username"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
                     alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
                     alert.addAction(UIAlertAction(title: russian ? "Добавить" : "Add", style: .default, handler: { [weak alert, weak controller] _ in
