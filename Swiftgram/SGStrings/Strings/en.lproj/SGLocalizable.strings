@@ -369,12 +369,12 @@
 "DeletedLog.Media.location" = "Location";
 "DeletedLog.Media.contact" = "Contact";
 
-"Settings.Mod.LocalPremiumUI" = "Local Premium UI";
+"Settings.Mod.LocalPremiumUI" = "Premium appearance";
 "Settings.Mod.LocalPremiumUI.Notice" = "The local badge and appearance are visible only in this app. This is not a Telegram Premium purchase and does not unlock server features.";
 
-"Nexgram.LocalAppearance.Emoji" = "Choose local emoji status";
-"Nexgram.LocalAppearance.ResetEmoji" = "Clear local emoji status";
-"Nexgram.LocalAppearance.ProfileColor" = "Local profile color";
+"Nexgram.LocalAppearance.Emoji" = "Choose emoji status";
+"Nexgram.LocalAppearance.ResetEmoji" = "Clear emoji status";
+"Nexgram.LocalAppearance.ProfileColor" = "Profile color";
 "Nexgram.LocalAppearance.Notice" = "Visible only to you on this device. Does not change your Telegram Premium status or server profile. Reopen chats after changing a setting.";
 "Nexgram.LocalAppearance.ResetColor" = "Use server profile color";
 "Nexgram.LocalAppearance.Color.red" = "Red";
@@ -384,24 +384,24 @@
 "Nexgram.LocalAppearance.Color.cyan" = "Cyan";
 "Nexgram.LocalAppearance.Color.blue" = "Blue";
 "Nexgram.LocalAppearance.Color.pink" = "Pink";
-"Nexgram.LocalAppearance.NameColor" = "Local name color";
+"Nexgram.LocalAppearance.NameColor" = "Name color";
 "Nexgram.LocalAppearance.ResetNameColor" = "Use server name color";
 "Nexgram.Advanced.Title" = "Additional features";
 
-"Nexgram.LocalPhone.Title" = "Local profile number";
-"Nexgram.LocalPhone.Notice" = "Display only on this iPhone. Your login and recovery number is unchanged.";
+"Nexgram.LocalPhone.Title" = "Profile number";
+"Nexgram.LocalPhone.Notice" = "Your login and recovery number is unchanged.";
 "Nexgram.LocalPhone.Server" = "As in Telegram";
 "Nexgram.LocalPhone.Save" = "Save +888";
 "Nexgram.LocalPhone.InvalidTitle" = "Invalid number";
 "Nexgram.LocalPhone.Invalid" = "Enter a complete number beginning with +888, with up to 15 digits.";
-"Nexgram.LocalPhone.TapNotice" = "This number is visible only to you on this iPhone.";
+"Nexgram.LocalPhone.TapNotice" = "Your Telegram login number is unchanged.";
 
 "Nexgram.DeletedLog.SnapshotTitle" = "Local snapshot";
 "Nexgram.DeletedLog.SnapshotNotice" = "Only text and media type are recorded here. The file may be unavailable. The original message may no longer be in the chat.";
 "Nexgram.DeletedLog.OpenOriginal" = "Open original";
 
-"Nexgram.ResetLocalProfile.Title" = "Reset local profile";
-"Nexgram.ResetLocalProfile.Confirm" = "Remove the local number, emoji status, colors and background emoji for this account? Telegram settings, message logs and other accounts will not change.";
+"Nexgram.ResetLocalProfile.Title" = "Reset profile appearance";
+"Nexgram.ResetLocalProfile.Confirm" = "Remove the displayed number, emoji status, colors and background emoji for this account? Telegram settings, message logs and other accounts will not change.";
 "Nexgram.ResetLocalProfile.Action" = "Reset";
 
 "Nexgram.DeletionAlerts.Title" = "Notify about detected deletions";

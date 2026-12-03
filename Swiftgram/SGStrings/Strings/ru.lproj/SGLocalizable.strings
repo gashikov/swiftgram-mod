@@ -287,12 +287,12 @@
 "Nexgram.DeletedLog.ItemDeleted" = "Удалено";
 "Settings.HideAccountInNotifications" = "Скрыть аккаунт в уведомлениях";
 
-"Settings.Mod.LocalPremiumUI" = "Локальный Premium UI";
+"Settings.Mod.LocalPremiumUI" = "Оформление Premium";
 "Settings.Mod.LocalPremiumUI.Notice" = "Локальный значок и оформление видны только в этом приложении. Это не покупка Telegram Premium и не открывает серверные функции.";
 
-"Nexgram.LocalAppearance.Emoji" = "Выбрать локальный эмодзи-статус";
-"Nexgram.LocalAppearance.ResetEmoji" = "Убрать локальный эмодзи-статус";
-"Nexgram.LocalAppearance.ProfileColor" = "Локальный цвет профиля";
+"Nexgram.LocalAppearance.Emoji" = "Выбрать эмодзи-статус";
+"Nexgram.LocalAppearance.ResetEmoji" = "Убрать эмодзи-статус";
+"Nexgram.LocalAppearance.ProfileColor" = "Цвет профиля";
 "Nexgram.LocalAppearance.Notice" = "Видно только вам на этом устройстве. Статус Telegram Premium и профиль на сервере не меняются. После изменения настроек откройте чат заново.";
 "Nexgram.LocalAppearance.ResetColor" = "Использовать цвет профиля с сервера";
 "Nexgram.LocalAppearance.Color.red" = "Красный";
@@ -302,7 +302,7 @@
 "Nexgram.LocalAppearance.Color.cyan" = "Бирюзовый";
 "Nexgram.LocalAppearance.Color.blue" = "Синий";
 "Nexgram.LocalAppearance.Color.pink" = "Розовый";
-"Nexgram.LocalAppearance.NameColor" = "Локальный цвет имени";
+"Nexgram.LocalAppearance.NameColor" = "Цвет имени";
 "Nexgram.LocalAppearance.ResetNameColor" = "Использовать цвет имени с сервера";
 "Nexgram.Advanced.Title" = "Дополнительные функции";
 "Settings.ChatList.Lines" = "Строки в списке чатов";
@@ -382,20 +382,20 @@
 "DeletedLog.Media.location" = "Геопозиция";
 "DeletedLog.Media.contact" = "Контакт";
 
-"Nexgram.LocalPhone.Title" = "Локальный номер профиля";
-"Nexgram.LocalPhone.Notice" = "Отображается только на этом iPhone. Номер для входа и восстановления не меняется.";
+"Nexgram.LocalPhone.Title" = "Номер профиля";
+"Nexgram.LocalPhone.Notice" = "Номер для входа и восстановления не меняется.";
 "Nexgram.LocalPhone.Server" = "Как в Telegram";
 "Nexgram.LocalPhone.Save" = "Сохранить +888";
 "Nexgram.LocalPhone.InvalidTitle" = "Неверный номер";
 "Nexgram.LocalPhone.Invalid" = "Введите номер целиком, начиная с +888; не более 15 цифр.";
-"Nexgram.LocalPhone.TapNotice" = "Этот номер виден только вам на этом iPhone.";
+"Nexgram.LocalPhone.TapNotice" = "Номер для входа в Telegram не изменён.";
 
 "Nexgram.DeletedLog.SnapshotTitle" = "Локальная копия";
 "Nexgram.DeletedLog.SnapshotNotice" = "Здесь сохранены только текст и тип медиа. Файл может отсутствовать. Оригинал в чате может быть недоступен.";
 "Nexgram.DeletedLog.OpenOriginal" = "Открыть оригинал";
 
-"Nexgram.ResetLocalProfile.Title" = "Сбросить локальный профиль";
-"Nexgram.ResetLocalProfile.Confirm" = "Убрать локальный номер, эмодзи-статус, цвета и фоновые эмодзи для этого аккаунта? Настройки Telegram, журнал сообщений и другие аккаунты не изменятся.";
+"Nexgram.ResetLocalProfile.Title" = "Сбросить оформление профиля";
+"Nexgram.ResetLocalProfile.Confirm" = "Убрать отображаемый номер, эмодзи-статус, цвета и фоновые эмодзи для этого аккаунта? Настройки Telegram, журнал сообщений и другие аккаунты не изменятся.";
 "Nexgram.ResetLocalProfile.Action" = "Сбросить";
 
 "Nexgram.DeletionAlerts.Title" = "Уведомлять об обнаруженном удалении";
