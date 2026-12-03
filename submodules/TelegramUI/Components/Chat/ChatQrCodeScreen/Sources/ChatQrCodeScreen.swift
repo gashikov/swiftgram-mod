@@ -1678,7 +1678,8 @@ private protocol ContentNode: ASDisplayNode {
 
 private class QrContentNode: ASDisplayNode, ContentNode {
     private let context: AccountContext
-    private let peer: EnginePeer
+    private var peer: EnginePeer
+    private var avatarPeerDisposable: Disposable?
     private let threadId: Int64?
     private let isStatic: Bool
     private let temporary: Bool
@@ -1814,6 +1815,14 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         self.avatarNode.setSignal(peerAvatarCompleteImage(account: context.account, peer: peer, size: CGSize(width: 180.0, height: 180.0), font: avatarPlaceholderFont(size: 78.0), fullSize: true))
         
         super.init()
+
+        if peer.id == context.account.peerId {
+            self.avatarPeerDisposable = (context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: peer.id)) |> deliverOnMainQueue).start(next: { [weak self] updated in
+                guard let self, let updated, updated != self.peer else { return }
+                self.peer = updated
+                self.avatarNode.setSignal(peerAvatarCompleteImage(account: context.account, peer: updated, size: CGSize(width: 180.0, height: 180.0), font: avatarPlaceholderFont(size: 78.0), fullSize: true))
+            })
+        }
         
         self.addSubnode(self.containerNode)
         
@@ -1888,6 +1897,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     }
     
     deinit {
+        self.avatarPeerDisposable?.dispose()
         self.timer?.invalidate()
     }
     
