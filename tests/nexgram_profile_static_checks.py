@@ -43,6 +43,9 @@ assert "guard pinnedCount < nexgramLocalPinnedGiftsLimit" in gifts
 qr = read("submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift")
 assert "self.avatarPeerDisposable?.dispose()" in qr
 assert "decodeTinyThumbnail(data: data)" in qr
+assert "let pngData = image.pngData()" in qr
+assert "try pngData.write(to: tempFileUrl, options: .atomic)" in qr
+assert "Could not prepare the image." in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
 assert "!peerInfoIsCopyProtected(data: data" in export

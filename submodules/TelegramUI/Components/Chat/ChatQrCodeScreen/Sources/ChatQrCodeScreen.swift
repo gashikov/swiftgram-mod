@@ -1299,28 +1299,42 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
             }
         } else {
             self.contentNode.generateImage { [weak self] image in
-                if let strongSelf = self, let image = image, let jpgData = image.jpegData(compressionQuality: 0.9) {
-                    let tempFilePath = NSTemporaryDirectory() + "\(strongSelf.fileName).jpg"
-                    try? FileManager.default.removeItem(atPath: tempFilePath)
-                    let tempFileUrl = URL(fileURLWithPath: tempFilePath)
-                    try? jpgData.write(to: tempFileUrl)
-
-                    let activityController = UIActivityViewController(activityItems: [tempFileUrl], applicationActivities: [ShareToInstagramActivity(context: strongSelf.context)])
-                    activityController.completionWithItemsHandler = { [weak self] _, finished, _, _ in
-                        if let strongSelf = self {
-                            if finished {
-                                strongSelf.completion?(strongSelf.selectedEmoticon)
-                            } else {
-                                strongSelf.doneButton.view?.isUserInteractionEnabled = true
-                            }
+                guard let strongSelf = self else { return }
+                func reportImageFailure() {
+                    strongSelf.doneButton.view?.isUserInteractionEnabled = true
+                    let russian = strongSelf.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                    let alert = UIAlertController(title: nil, message: russian ? "Не удалось подготовить изображение." : "Could not prepare the image.", preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    strongSelf.controller?.present(alert, animated: true)
+                }
+                // Preserve QR modules without JPEG artifacts; never share a missing file.
+                guard let image = image, let pngData = image.pngData() else {
+                    reportImageFailure()
+                    return
+                }
+                let tempFileUrl = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString + ".png")
+                do {
+                    try pngData.write(to: tempFileUrl, options: .atomic)
+                } catch {
+                    reportImageFailure()
+                    return
+                }
+                let activityController = UIActivityViewController(activityItems: [tempFileUrl], applicationActivities: [ShareToInstagramActivity(context: strongSelf.context)])
+                activityController.completionWithItemsHandler = { [weak self] _, finished, _, _ in
+                    try? FileManager.default.removeItem(at: tempFileUrl)
+                    if let strongSelf = self {
+                        if finished {
+                            strongSelf.completion?(strongSelf.selectedEmoticon)
+                        } else {
+                            strongSelf.doneButton.view?.isUserInteractionEnabled = true
                         }
                     }
-                    if let window = strongSelf.view.window {
-                        activityController.popoverPresentationController?.sourceView = window
-                        activityController.popoverPresentationController?.sourceRect = CGRect(origin: CGPoint(x: window.bounds.width / 2.0, y: window.bounds.size.height - 1.0), size: CGSize(width: 1.0, height: 1.0))
-                    }
-                    strongSelf.context.sharedContext.applicationBindings.presentNativeController(activityController)
                 }
+                if let window = strongSelf.view.window {
+                    activityController.popoverPresentationController?.sourceView = window
+                    activityController.popoverPresentationController?.sourceRect = CGRect(origin: CGPoint(x: window.bounds.width / 2.0, y: window.bounds.size.height - 1.0), size: CGSize(width: 1.0, height: 1.0))
+                }
+                strongSelf.context.sharedContext.applicationBindings.presentNativeController(activityController)
             }
         }
     }
@@ -2102,6 +2116,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     
     func generateImage(completion: @escaping (UIImage?) -> Void) {
         guard let (theme, wallpaper, isDarkAppearance, selectedEmoticon) = self.currentParams else {
+            completion(nil)
             return
         }
         
