@@ -16,6 +16,8 @@ swift_library(
         "//submodules/TelegramCore",
         "//submodules/SSignalKit/SwiftSignalKit",
         "//submodules/AccountContext",
+        "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
+        "//submodules/TinyThumbnail",
         "//submodules/ComponentFlow",
         "//submodules/Components/ComponentDisplayAdapters",
         "//submodules/TelegramPresentationData",
