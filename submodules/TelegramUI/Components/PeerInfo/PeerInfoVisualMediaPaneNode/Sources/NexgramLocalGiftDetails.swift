@@ -237,8 +237,14 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
     @objc private func close() { self.dismiss(animated: true) }
 
     @objc private func togglePin() {
-        let _ = nexgramSetLocalGiftPinned(account: self.context.account, slug: self.record.gift.slug, pinned: !self.record.pinned).start()
-        self.dismiss(animated: true)
+        let _ = (nexgramSetLocalGiftPinned(account: self.context.account, slug: self.record.gift.slug, pinned: !self.record.pinned) |> deliverOnMainQueue).startStandalone(next: { [weak self] saved in
+            guard let self else { return }
+            if saved {
+                self.dismiss(animated: true)
+            } else {
+                self.showError(self.russian ? "Не удалось изменить закрепление. Можно закрепить не более шести подарков." : "Could not change the pin. You can pin up to six gifts.")
+            }
+        })
     }
 
     @objc private func removeGift() {

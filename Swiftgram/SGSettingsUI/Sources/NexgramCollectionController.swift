@@ -139,7 +139,10 @@ final class NexgramCollectionController: UITableViewController {
         let alert = UIAlertController(title: "\(record.gift.title) #\(record.gift.number)", message: self.russian ? "Настройки экземпляра" : "Item settings", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: record.pinned ? (self.russian ? "Открепить" : "Unpin") : (self.russian ? "Закрепить" : "Pin"), style: .default, handler: { [weak self] _ in
             guard let self else { return }
-            let _ = nexgramSetLocalGiftPinned(account: self.context.account, slug: record.gift.slug, pinned: !record.pinned).start()
+            let _ = (nexgramSetLocalGiftPinned(account: self.context.account, slug: record.gift.slug, pinned: !record.pinned) |> deliverOnMainQueue).startStandalone(next: { [weak self] saved in
+                guard let self, !saved else { return }
+                self.message(self.russian ? "Не удалось изменить закрепление. Можно закрепить не более шести подарков." : "Could not change the pin. You can pin up to six gifts.")
+            })
         }))
         alert.addAction(UIAlertAction(title: record.visibleInProfile ? (self.russian ? "Скрыть из профиля" : "Hide from profile") : (self.russian ? "Показать в профиле" : "Show in profile"), style: .default, handler: { [weak self] _ in
             guard let self else { return }

@@ -6,6 +6,7 @@ import SwiftSignalKit
 // This namespace is separate from the existing deleted-messages list (1000).
 private let nexgramLocalGiftsCollectionId: Int32 = 1001
 private let nexgramLocalGiftsLimit = 256
+private let nexgramLocalPinnedGiftsLimit = 6
 
 /// Accept a bare slug or an exact HTTPS t.me/nft/<slug> link; never open a URL.
 /// Restricting to ASCII here prevents visually deceptive or path-like identifiers.
@@ -142,10 +143,18 @@ public func nexgramSetLocalGiftPinned(account: Account, slug: String, pinned: Bo
     let key = nexgramLocalGiftKey(valid)
     return account.postbox.transaction { transaction -> Bool in
         guard let entry = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key),
-              let previous = entry.contents.get(NexgramLocalGift.self),
-              let contents = CodableEntry(NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: pinned, visibleInProfile: previous.visibleInProfile)) else {
+              let previous = entry.contents.get(NexgramLocalGift.self) else {
             return false
         }
+        if pinned && !previous.pinned {
+            let pinnedCount = transaction.getOrderedListItemIds(collectionId: nexgramLocalGiftsCollectionId).reduce(into: 0) { count, itemId in
+                if let record = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: itemId)?.contents.get(NexgramLocalGift.self), record.pinned {
+                    count += 1
+                }
+            }
+            guard pinnedCount < nexgramLocalPinnedGiftsLimit else { return false }
+        }
+        guard let contents = CodableEntry(NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: pinned, visibleInProfile: previous.visibleInProfile)) else { return false }
         transaction.updateOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key, item: contents)
         return true
     }
