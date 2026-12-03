@@ -326,7 +326,7 @@
 "Settings.Mod.HideSponsored" = "Hide Sponsored Messages";
 "Settings.Mod.HideSponsored.Notice" = "Don't load or show sponsored messages in channels and video ads. Telegram's API terms require clients to show sponsored messages, so this is off by default.";
 "Settings.Mod.Ghost.All" = "Ghost Mode";
-"Settings.Mod.Ghost.All.Notice" = "Turns the options below on or off together. Story stealth is controlled separately by Telegram.";
+"Settings.Mod.Ghost.All.Notice" = "Controls the options below, local story and view-once receipt suppression, and secret-chat screenshot notices. Privacy is not guaranteed; protected-content saving is also changed.";
 
 "ContextMenu.EditHistory" = "Edit History";
 "EditHistory.Versions" = "%@ versions";
@@ -406,3 +406,5 @@
 
 "Nexgram.DeletionAlerts.Title" = "Notify about detected deletions";
 "Nexgram.DeletionAlerts.Notice" = "A local notification appears only when the app receives an event. It does not identify who deleted the message; delivery in the background or while closed is not guaranteed.";
+
+"Nexgram.Ghost.StoryNotice" = "Locally attempts to suppress story view receipts. Telegram does not confirm invisibility; it is not guaranteed.";

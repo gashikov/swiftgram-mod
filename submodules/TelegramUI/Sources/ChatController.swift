@@ -241,7 +241,8 @@ struct ScrolledToMessageId: Equatable {
     var allowedReplacementDirection: AllowedReplacementDirections
 }
 
-public final class ChatControllerImpl: TelegramBaseController, ChatController, GalleryHiddenMediaTarget, UIDropInteractionDelegate {    
+public final class ChatControllerImpl: TelegramBaseController, ChatController, GalleryHiddenMediaTarget, UIDropInteractionDelegate {
+    private var nexgramConfirmedViewOnceMessageId: MessageId?
     var validLayout: ContainerViewLayout?
     
     public weak var parentController: ViewController?
@@ -902,6 +903,31 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 return false
             }
             
+            // Ask before opening incoming ephemeral media when the local
+            // view-once interception is disabled. Consent is per opening;
+            // the optional suppression is saved separately for each account.
+            let confirmedViewOnce = self.nexgramConfirmedViewOnceMessageId == message.id
+            self.nexgramConfirmedViewOnceMessageId = nil
+            let warningKey = "nexgram.viewOnceWarning.skip.\(self.context.account.peerId.toInt64())"
+            if !confirmedViewOnce && !SGSimpleSettings.shared.stealthViewOnce
+                && !UserDefaults.standard.bool(forKey: warningKey)
+                && EngineMessage(message).effectivelyIncoming(self.context.account.peerId)
+                && (message.containsSecretMedia || message.minAutoremoveOrClearTimeout == viewOnceTimeout) {
+                let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                let alert = UIAlertController(title: russian ? "Одноразовое медиа" : "View-once media", message: russian ? "Отправитель увидит, что вы посмотрели." : "The sender will see that you viewed this.", preferredStyle: .alert)
+                let proceed: (Bool) -> Void = { [weak self] dontAskAgain in
+                    guard let self, let interaction = self.controllerInteraction else { return }
+                    if dontAskAgain { UserDefaults.standard.set(true, forKey: warningKey) }
+                    self.nexgramConfirmedViewOnceMessageId = message.id
+                    let _ = interaction.openMessage(message, params)
+                }
+                alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+                alert.addAction(UIAlertAction(title: russian ? "Открыть" : "Open", style: .default, handler: { _ in proceed(false) }))
+                alert.addAction(UIAlertAction(title: russian ? "Открыть и не спрашивать" : "Open and don't ask again", style: .default, handler: { _ in proceed(true) }))
+                self.present(alert, animated: true)
+                return true
+            }
+
             if let request = walletTonConnectRequestRoute(message: EngineMessage(message), accountPeerId: self.context.account.peerId) {
                 guard WalletConfiguration.with(appConfiguration: self.context.currentAppConfiguration.with { $0 }).isAvailable else {
                     self.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: self.presentationData.strings.Wallet_Unavailable, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .window(.root))

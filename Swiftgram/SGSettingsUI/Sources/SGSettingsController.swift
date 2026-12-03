@@ -239,8 +239,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.toggle(id: id.count, section: .stories, settingName: .disableSwipeToRecordStory, value: SGSimpleSettings.shared.disableSwipeToRecordStory, text: i18n("Settings.Stories.DisableSwipeToRecord", lang), enabled: true))
     entries.append(.toggle(id: id.count, section: .stories, settingName: .warnOnStoriesOpen, value: SGSimpleSettings.shared.warnOnStoriesOpen, text: i18n("Settings.Stories.WarnBeforeView", lang), enabled: true))
     entries.append(.toggle(id: id.count, section: .stories, settingName: .showRepostToStory, value: SGSimpleSettings.shared.showRepostToStoryV2, text: strings.Share_RepostToStory.replacingOccurrences(of: "\n", with: " "), enabled: true))
-    // Hide the old local pseudo-stealth switch. The story menu uses Telegram's mode.
-    id.increment(2)
+    entries.append(.toggle(id: id.count, section: .stories, settingName: .storyStealthMode, value: SGSimpleSettings.shared.storyStealthMode, text: strings.Story_StealthMode_Title, enabled: true))
+    entries.append(.notice(id: id.count, section: .stories, text: i18n("Nexgram.Ghost.StoryNotice", lang)))
 
     
     entries.append(.header(id: id.count, section: .translation, text: strings.Localization_TranslateMessages.uppercased(), badge: nil))
@@ -350,7 +350,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.disclosure(id: id.count, section: .mod, link: .deletedMessagesLog, text: i18n("DeletedLog.Title", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ignoreProtectedContent, value: SGSimpleSettings.shared.ignoreProtectedContent, text: i18n("Settings.Mod.IgnoreProtected", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.IgnoreProtected.Notice", lang)))
-    // View-once consumption remains standard; do not offer stealth for it.
+    entries.append(.toggle(id: id.count, section: .mod, settingName: .stealthViewOnce, value: SGSimpleSettings.shared.stealthViewOnce, text: i18n("Settings.Mod.StealthViewOnce", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.StealthViewOnce.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .showDeletedBadge, value: SGSimpleSettings.shared.showDeletedBadge, text: i18n("Settings.Mod.DeletedBadge", lang), enabled: true))
     entries.append(.oneFromManySelector(id: id.count, section: .mod, settingName: .deletedBadgeText, text: i18n("Settings.Mod.DeletedBadge.Label", lang), value: i18n("Settings.Mod.DeletedBadge.Label.\(SGSimpleSettings.shared.deletedBadgeText)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
     entries.append(.oneFromManySelector(id: id.count, section: .mod, settingName: .deletedBadgeColor, text: i18n("Settings.Mod.DeletedBadge.Color", lang), value: i18n("Settings.Mod.DeletedBadge.Color.\(SGSimpleSettings.shared.deletedBadgeColor)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
@@ -370,7 +371,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
         entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalAppearance.Notice", lang)))
     }
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
-    let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus
+    let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode && SGSimpleSettings.shared.stealthViewOnce && SGSimpleSettings.shared.ignoreProtectedContent
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.All.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostReadReceipts, value: SGSimpleSettings.shared.ghostReadReceipts, text: i18n("Settings.Mod.Ghost.ReadReceipts", lang), enabled: true))
@@ -586,9 +587,11 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             simplePromise.set(true)
         case .ignoreProtectedContent:
             SGSimpleSettings.shared.ignoreProtectedContent = value
+            simplePromise.set(true)
         case .stealthViewOnce:
             SGSimpleSettings.shared.stealthViewOnce = value
             SGSimpleSettings.shared.synchronizeShared()
+            simplePromise.set(true)
         case .showDeletedBadge:
             SGSimpleSettings.shared.showDeletedBadge = value
             SGSimpleSettings.shared.synchronizeShared()
@@ -620,6 +623,10 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             SGSimpleSettings.shared.ghostReadReceipts = value
             SGSimpleSettings.shared.ghostTyping = value
             SGSimpleSettings.shared.ghostOnlineStatus = value
+            SGSimpleSettings.shared.storyStealthMode = value
+            SGSimpleSettings.shared.stealthViewOnce = value
+            // The base screenshot interception is coupled to unrestricted saving.
+            SGSimpleSettings.shared.ignoreProtectedContent = value
             SGSimpleSettings.shared.synchronizeShared()
             simplePromise.set(true) // Refresh the individual ghost toggles
         }

@@ -1696,7 +1696,12 @@ public extension TelegramEngine {
         }
         
         public func markStoryAsSeen(peerId: EnginePeer.Id, id: Int32, asPinned: Bool) -> Signal<Never, NoError> {
-            // Only Telegram's own server-confirmed stealth mode may hide views.
+            // Local suppression is not a server-confirmed privacy guarantee.
+            // The explicit setting also covers installations where the remote
+            // feature flag canUseStealthMode is disabled.
+            if SGSimpleSettings.shared.isStealthModeEnabled || SGSimpleSettings.shared.storyStealthMode {
+                return .never()
+            }
             return _internal_markStoryAsSeen(account: self.account, peerId: peerId, id: id, asPinned: asPinned)
         }
         
