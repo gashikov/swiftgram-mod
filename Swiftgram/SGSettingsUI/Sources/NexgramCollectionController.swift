@@ -46,7 +46,7 @@ final class NexgramCollectionController: UITableViewController {
         }
     }
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        return section == 0 ? (self.russian ? "Только на этом iPhone. Не подтверждает владение и не меняет публичный профиль." : "Only on this iPhone. Does not indicate ownership or change your public profile.") : nil
+        return section == 0 ? (self.russian ? "Предпросмотр не подтверждает владение и не меняет публичный профиль." : "Preview does not indicate ownership or change your public profile.") : nil
     }
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)

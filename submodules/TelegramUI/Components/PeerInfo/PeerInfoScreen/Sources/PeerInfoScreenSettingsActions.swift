@@ -232,7 +232,7 @@ extension PeerInfoScreenNode {
                     let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
                     let sheet = UIAlertController(title: russian ? "Номер телефона" : "Phone number", message: nil, preferredStyle: .actionSheet)
                     sheet.addAction(UIAlertAction(title: russian ? "Изменить номер" : "Change number", style: .default, handler: { _ in openChangeNumber() }))
-                    sheet.addAction(UIAlertAction(title: russian ? "Поставить локальный номер (+888)" : "Set local number (+888)", style: .default, handler: { [weak self, weak controller] _ in
+                    sheet.addAction(UIAlertAction(title: russian ? "Добавить номер (+888)" : "Add number (+888)", style: .default, handler: { [weak self, weak controller] _ in
                         guard let self, let controller else { return }
                         let accountId = self.context.account.peerId.toInt64()
                         let alert = UIAlertController(title: "+888", message: russian ? "Отображается только в приложении; номер входа не изменится." : "Displayed only in the app; your login number will not change.", preferredStyle: .alert)
@@ -468,7 +468,7 @@ private final class NexgramLocalPremiumController: UIViewController {
         title.textAlignment = .center
         title.numberOfLines = 0
         let description = UILabel()
-        description.text = self.russian ? "Это только оформление на этом устройстве. Подписка, оплата и права Telegram Premium не изменены." : "This is appearance on this device only. Your Telegram Premium subscription, payments and entitlements are unchanged."
+        description.text = self.russian ? "Предпросмотр оформления. Подписка, оплата и права Telegram Premium не изменены." : "Appearance preview. Your Telegram Premium subscription, payments and entitlements are unchanged."
         description.font = .preferredFont(forTextStyle: .body)
         description.textColor = .secondaryLabel
         description.textAlignment = .center

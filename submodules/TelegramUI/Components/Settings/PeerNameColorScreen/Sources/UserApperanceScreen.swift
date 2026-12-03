@@ -748,7 +748,7 @@ final class UserAppearanceScreenComponent: Component {
                     || (resolvedState.changes.contains(.nameColor) && { if case .collectible = resolvedState.nameColor { return true }; return false }()) {
                     let code = environment.strings.baseLanguageCode.lowercased()
                     let russian = code == "ru" || code.hasPrefix("ru-")
-                    let alert = UIAlertController(title: russian ? "Только локальное оформление" : "Local appearance only", message: russian ? "Оформление подарком здесь пока не поддерживается. Серверный подарок не изменён." : "Gift appearance is not supported here yet. The server gift was not changed.", preferredStyle: .alert)
+                    let alert = UIAlertController(title: russian ? "Предпросмотр оформления" : "Appearance preview", message: russian ? "Оформление подарком здесь пока не поддерживается. Серверный подарок не изменён." : "Gift appearance is not supported here yet. The server gift was not changed.", preferredStyle: .alert)
                     alert.addAction(UIAlertAction(title: "OK", style: .default))
                     environment.controller()?.present(alert, animated: true)
                     return
@@ -1359,7 +1359,7 @@ final class UserAppearanceScreenComponent: Component {
                 )
                 let appearanceCode = environment.strings.baseLanguageCode.lowercased()
                 let appearanceRussian = appearanceCode == "ru" || appearanceCode.hasPrefix("ru-")
-                let previewFooterRawText = self.nexgramLocalMode ? (appearanceRussian ? "Только на этом iPhone. Серверный профиль и подписка Telegram не изменятся." : "Only on this iPhone. Your Telegram profile and subscription will not change.") : environment.strings.ProfileColorSetup_ProfileColorPreviewInfo.replacingOccurrences(of: " >]", with: "\u{00A0}>]")
+                let previewFooterRawText = self.nexgramLocalMode ? (appearanceRussian ? "Предпросмотр не изменит профиль и подписку Telegram." : "Preview will not change your Telegram profile or subscription.") : environment.strings.ProfileColorSetup_ProfileColorPreviewInfo.replacingOccurrences(of: " >]", with: "\u{00A0}>]")
                 let previewFooterText = NSMutableAttributedString(attributedString: parseMarkdownIntoAttributedString(previewFooterRawText, attributes: footerAttributes))
                 if let range = previewFooterText.string.range(of: ">"), let chevronImage = self.cachedChevronImage?.0 {
                     previewFooterText.addAttribute(.attachment, value: chevronImage, range: NSRange(range, in: previewFooterText.string))
@@ -1888,7 +1888,7 @@ final class UserAppearanceScreenComponent: Component {
             let buttonRightSideInset: CGFloat = buttonBandInsets.right + 36.0
             let localCode = environment.strings.baseLanguageCode.lowercased()
             let localRussian = localCode == "ru" || localCode.hasPrefix("ru-")
-            var buttonTitle = self.nexgramLocalMode ? (localRussian ? "Применить только на этом iPhone" : "Apply on this iPhone only") : environment.strings.ProfileColorSetup_ApplyStyle
+            var buttonTitle = self.nexgramLocalMode ? (localRussian ? "Применить" : "Apply") : environment.strings.ProfileColorSetup_ApplyStyle
             var buttonAttributedSubtitleString: NSMutableAttributedString?
             
             let selectedGift: StarGift.UniqueGift?
