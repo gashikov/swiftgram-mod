@@ -61,6 +61,7 @@ final class PeerInfoInteraction {
     let openFaq: (String?) -> Void
     let openAddMember: () -> Void
     let openQrCode: () -> Void
+    let exportProfileCard: () -> Void
     let editingOpenReactionsSetup: () -> Void
     let editingOpenWelcomeMessages: () -> Void
     let dismissInput: () -> Void
@@ -143,6 +144,7 @@ final class PeerInfoInteraction {
         openFaq: @escaping (String?) -> Void,
         openAddMember: @escaping () -> Void,
         openQrCode: @escaping () -> Void,
+        exportProfileCard: @escaping () -> Void,
         editingOpenReactionsSetup: @escaping () -> Void,
         editingOpenWelcomeMessages: @escaping () -> Void,
         dismissInput: @escaping () -> Void,
@@ -224,6 +226,7 @@ final class PeerInfoInteraction {
         self.openFaq = openFaq
         self.openAddMember = openAddMember
         self.openQrCode = openQrCode
+        self.exportProfileCard = exportProfileCard
         self.editingOpenReactionsSetup = editingOpenReactionsSetup
         self.editingOpenWelcomeMessages = editingOpenWelcomeMessages
         self.dismissInput = dismissInput
