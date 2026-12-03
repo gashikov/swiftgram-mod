@@ -1148,7 +1148,7 @@ final class GiftsListView: UIView {
         }
 
         // This section is separate from real server gifts and never creates server references.
-        let showLocal = self.peerId == self.context.account.peerId && !self.canSelect
+        let showLocal = SGSimpleSettings.shared.newLocalPremiumUI && self.peerId == self.context.account.peerId && !self.canSelect
             && self.profileGifts.collectionId == nil && !self.isReordering
             && self.profileGifts.currentState.map { $0.filter == .All } == true
         self.localGiftsTitle.isHidden = !showLocal

@@ -12,6 +12,7 @@ import TelegramStringFormatting
 
 // Local-only viewer: it never creates a server gift reference, sale or transfer.
 public func nexgramPresentLocalGiftDetails(context: AccountContext, controller: ViewController, presentationData: PresentationData, record: NexgramLocalGift) {
+    guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
     controller.present(UINavigationController(rootViewController: NexgramLocalGiftDetailsController(context: context, presentationData: presentationData, record: record)), animated: true)
 }
 

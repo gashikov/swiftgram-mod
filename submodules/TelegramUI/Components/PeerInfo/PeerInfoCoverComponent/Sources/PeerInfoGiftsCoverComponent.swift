@@ -284,6 +284,13 @@ public final class PeerInfoGiftsCoverComponent: Component {
             self.component = component
             self.state = state
             self.observeProfileMusic(component)
+            if let previousComponent, previousComponent.showLocalGifts != component.showLocalGifts || previousComponent.peerId != component.peerId {
+                self.giftsDisposable?.dispose()
+                self.giftsDisposable = nil
+                self.gifts = []
+                self.localGifts = [:]
+                self.iconPositions = []
+            }
             
             let previousCurrentSize = self.currentSize
             self.currentSize = availableSize
