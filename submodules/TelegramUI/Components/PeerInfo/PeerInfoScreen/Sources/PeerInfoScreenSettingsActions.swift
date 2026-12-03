@@ -218,9 +218,9 @@ extension PeerInfoScreenNode {
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return
             }
-            if case let .user(user) = self.data?.peer, let phoneNumber = user.phone {
+            if case let .user(user) = self.data?.peer {
                 let openChangeNumber: () -> Void = { [weak self] in
-                    guard let self else { return }
+                    guard let self, let phoneNumber = user.phone else { return }
                     let intro = PrivacyIntroController(context: self.context, mode: .changePhoneNumber(phoneNumber), proceedAction: { [weak self] in
                         if let self, let navigationController = self.controller?.navigationController as? NavigationController {
                             navigationController.replaceTopController(ChangePhoneNumberController(context: self.context), animated: true)
@@ -231,9 +231,11 @@ extension PeerInfoScreenNode {
                 if SGSimpleSettings.shared.newLocalPremiumUI && user.id == self.context.account.peerId {
                     let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
                     let sheet = UIAlertController(title: russian ? "Номер телефона" : "Phone number", message: nil, preferredStyle: .actionSheet)
-                    sheet.addAction(UIAlertAction(title: russian ? "Изменить номер" : "Change number", style: .default, handler: { _ in openChangeNumber() }))
+                    if user.phone != nil {
+                        sheet.addAction(UIAlertAction(title: russian ? "Изменить номер" : "Change number", style: .default, handler: { _ in openChangeNumber() }))
+                    }
                     sheet.addAction(UIAlertAction(title: russian ? "Добавить номер (+888)" : "Add number (+888)", style: .default, handler: { [weak self, weak controller] _ in
-                        guard let self, let controller else { return }
+                        guard let self, let controller, SGSimpleSettings.shared.newLocalPremiumUI, self.peerId == self.context.account.peerId else { return }
                         let accountId = self.context.account.peerId.toInt64()
                         let alert = UIAlertController(title: "+888", message: russian ? "Отображается только в приложении; номер входа не изменится." : "Displayed only in the app; your login number will not change.", preferredStyle: .alert)
                         alert.addTextField { field in
