@@ -314,16 +314,32 @@ public final class PeerInfoGiftsCoverComponent: Component {
                     excludeRects.append(CGRect(origin: CGPoint(x: 0.0, y: component.defaultHeight - component.bottomHeight), size: CGSize(width: availableSize.width, height: component.bottomHeight)))
                 }
                                                 
-                let positionGenerator = PositionGenerator(
-                    containerSize: CGSize(width: availableSize.width, height: component.defaultHeight),
-                    centerFrame: component.avatarSize.centered(around: avatarCenter),
-                    exclusionZones: excludeRects,
-                    minimumDistance: 42.0,
-                    edgePadding: 5.0,
-                    seed: self.seed
-                )
-                
-                self.iconPositions = positionGenerator.generatePositions(count: 12, itemSize: iconSize)
+                if component.showLocalGifts && component.peerId == component.context.account.peerId {
+                    // Anchor the local profile's decorations to a ring around the avatar.
+                    // Avoid the title, controls, side strip and clipped edges.
+                    let radius = max(component.avatarSize.width, component.avatarSize.height) / 2.0 + 23.0
+                    var positions: [PositionGenerator.Position] = []
+                    let safeBounds = CGRect(x: component.sideInsets.stripLeft + 5.0, y: 0.0, width: max(0.0, availableSize.width - component.sideInsets.stripLeft - component.sideInsets.stripRight - 10.0), height: component.defaultHeight)
+                    for index in 0..<12 {
+                        let angle = CGFloat(index) * .pi * 2.0 / 12.0 - .pi / 2.0
+                        let center = CGPoint(x: avatarCenter.x + radius * cos(angle), y: avatarCenter.y + radius * sin(angle))
+                        let frame = CGRect(x: center.x - iconSize.width / 2.0, y: center.y - iconSize.height / 2.0, width: iconSize.width, height: iconSize.height)
+                        if safeBounds.contains(frame) && !excludeRects.contains(where: { $0.intersects(frame) }) {
+                            positions.append(PositionGenerator.Position(distance: radius, angle: angle, scale: 1.0))
+                        }
+                    }
+                    self.iconPositions = positions
+                } else {
+                    let positionGenerator = PositionGenerator(
+                        containerSize: CGSize(width: availableSize.width, height: component.defaultHeight),
+                        centerFrame: component.avatarSize.centered(around: avatarCenter),
+                        exclusionZones: excludeRects,
+                        minimumDistance: 42.0,
+                        edgePadding: 5.0,
+                        seed: self.seed
+                    )
+                    self.iconPositions = positionGenerator.generatePositions(count: 12, itemSize: iconSize)
+                }
             }
             self.appliedGiftIds = giftIds
             
