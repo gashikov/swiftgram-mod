@@ -305,7 +305,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
                 }
             }
             
-            if !giftIds.isEmpty && (self.iconPositions.isEmpty || previousCurrentSize?.width != availableSize.width || (previousComponent != nil && (previousComponent?.sideInsets.stripLeft != component.sideInsets.stripLeft || previousComponent?.sideInsets.stripRight != component.sideInsets.stripRight)) || (previousComponent != nil && previousComponent?.hasBackground != component.hasBackground) || self.appliedGiftIds != giftIds) {
+            if !giftIds.isEmpty && (self.iconPositions.isEmpty || previousCurrentSize?.width != availableSize.width || (previousComponent != nil && (previousComponent?.sideInsets.stripLeft != component.sideInsets.stripLeft || previousComponent?.sideInsets.stripRight != component.sideInsets.stripRight)) || (previousComponent != nil && (previousComponent?.hasBackground != component.hasBackground || previousComponent?.avatarCenter != component.avatarCenter || previousComponent?.avatarSize != component.avatarSize || previousComponent?.defaultHeight != component.defaultHeight || previousComponent?.titleWidth != component.titleWidth || previousComponent?.titleCenterX != component.titleCenterX)) || self.appliedGiftIds != giftIds) {
                 var avatarCenter = component.avatarCenter
                 if avatarCenter.y < 0.0 {
                     avatarCenter.y = component.statusBarHeight + 75.0
@@ -325,15 +325,38 @@ public final class PeerInfoGiftsCoverComponent: Component {
                     // Anchor the local profile's decorations to a ring around the avatar.
                     // Avoid the title, controls, side strip and clipped edges.
                     let radius = max(component.avatarSize.width, component.avatarSize.height) / 2.0 + 23.0
-                    var positions: [PositionGenerator.Position] = []
                     let safeBounds = CGRect(x: component.sideInsets.stripLeft + 5.0, y: 0.0, width: max(0.0, availableSize.width - component.sideInsets.stripLeft - component.sideInsets.stripRight - 10.0), height: component.defaultHeight)
-                    for index in 0..<12 {
-                        let angle = CGFloat(index) * .pi * 2.0 / 12.0 - .pi / 2.0
+                    var candidates: [(angle: CGFloat, center: CGPoint)] = []
+                    for index in 0..<48 {
+                        let angle = CGFloat(index) * .pi * 2.0 / 48.0 - .pi / 2.0
                         let center = CGPoint(x: avatarCenter.x + radius * cos(angle), y: avatarCenter.y + radius * sin(angle))
                         let frame = CGRect(x: center.x - iconSize.width / 2.0, y: center.y - iconSize.height / 2.0, width: iconSize.width, height: iconSize.height)
                         if safeBounds.contains(frame) && !excludeRects.contains(where: { $0.intersects(frame) }) {
-                            positions.append(PositionGenerator.Position(distance: radius, angle: angle, scale: 1.0))
+                            candidates.append((angle, center))
                         }
+                    }
+                    // Choose the most separated remaining slot each time. The old
+                    // twelve fixed angles could leave usable ring space empty.
+                    var positions: [PositionGenerator.Position] = []
+                    var chosenCenters: [CGPoint] = []
+                    while !candidates.isEmpty && positions.count < min(12, giftIds.count) {
+                        var bestIndex: Int?
+                        var bestDistance: CGFloat = -1.0
+                        for (index, candidate) in candidates.enumerated() {
+                            let distance = chosenCenters.map { center -> CGFloat in
+                                let dx = center.x - candidate.center.x
+                                let dy = center.y - candidate.center.y
+                                return sqrt(dx * dx + dy * dy)
+                            }.min() ?? CGFloat.greatestFiniteMagnitude
+                            if distance >= iconSize.width + 2.0 && distance > bestDistance {
+                                bestDistance = distance
+                                bestIndex = index
+                            }
+                        }
+                        guard let bestIndex else { break }
+                        let chosen = candidates.remove(at: bestIndex)
+                        chosenCenters.append(chosen.center)
+                        positions.append(PositionGenerator.Position(distance: radius, angle: chosen.angle, scale: 1.0))
                     }
                     self.iconPositions = positions
                 } else {
