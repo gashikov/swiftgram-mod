@@ -45,6 +45,10 @@ private enum SGControllerSection: Int32, SGItemListSection {
     case accountColors
     case other
     case mod
+    case modDeleted
+    case modContent
+    case modPremium
+    case modGhost
 }
 
 private enum SGBoolSetting: String {
@@ -344,38 +348,40 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramLogo, text: i18n("Nexgram.Logo.Title", lang)))
     if SGSimpleSettings.shared.newLocalPremiumUI {
         entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalProfile, text: i18n("Nexgram.ResetLocalProfile.Title", lang)))
+    } else {
+        id.increment(1)
     }
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .nexgramDeletionAlerts, value: SGSimpleSettings.shared.nexgramDeletionAlertsEnabled(accountId: accountId), text: i18n("Nexgram.DeletionAlerts.Title", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.DeletionAlerts.Notice", lang)))
-    entries.append(.disclosure(id: id.count, section: .mod, link: .deletedMessagesLog, text: i18n("DeletedLog.Title", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .ignoreProtectedContent, value: SGSimpleSettings.shared.ignoreProtectedContent, text: i18n("Settings.Mod.IgnoreProtected", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.IgnoreProtected.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .stealthViewOnce, value: SGSimpleSettings.shared.stealthViewOnce, text: i18n("Settings.Mod.StealthViewOnce", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.StealthViewOnce.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .showDeletedBadge, value: SGSimpleSettings.shared.showDeletedBadge, text: i18n("Settings.Mod.DeletedBadge", lang), enabled: true))
-    entries.append(.oneFromManySelector(id: id.count, section: .mod, settingName: .deletedBadgeText, text: i18n("Settings.Mod.DeletedBadge.Label", lang), value: i18n("Settings.Mod.DeletedBadge.Label.\(SGSimpleSettings.shared.deletedBadgeText)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
-    entries.append(.oneFromManySelector(id: id.count, section: .mod, settingName: .deletedBadgeColor, text: i18n("Settings.Mod.DeletedBadge.Color", lang), value: i18n("Settings.Mod.DeletedBadge.Color.\(SGSimpleSettings.shared.deletedBadgeColor)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .saveEditHistory, value: SGSimpleSettings.shared.saveEditHistory, text: i18n("Settings.Mod.EditHistory", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.EditHistory.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .bypassIOSRestrictions, value: SGSimpleSettings.shared.bypassIOSRestrictions, text: i18n("Settings.Mod.BypassRestrictions", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.BypassRestrictions.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .hideSponsoredMessages, value: SGSimpleSettings.shared.hideSponsoredMessages, text: i18n("Settings.Mod.HideSponsored", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideSponsored.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .hideBlockedUsers, value: SGSimpleSettings.shared.hideBlockedUsers, text: i18n("Settings.Mod.HideBlocked", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
-    entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
+    entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modDeleted, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .nexgramDeletionAlerts, value: SGSimpleSettings.shared.nexgramDeletionAlertsEnabled(accountId: accountId), text: i18n("Nexgram.DeletionAlerts.Title", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modDeleted, text: i18n("Nexgram.DeletionAlerts.Notice", lang)))
+    entries.append(.disclosure(id: id.count, section: .modDeleted, link: .deletedMessagesLog, text: i18n("DeletedLog.Title", lang)))
+    entries.append(.toggle(id: id.count, section: .modContent, settingName: .ignoreProtectedContent, value: SGSimpleSettings.shared.ignoreProtectedContent, text: i18n("Settings.Mod.IgnoreProtected", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.IgnoreProtected.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modContent, settingName: .stealthViewOnce, value: SGSimpleSettings.shared.stealthViewOnce, text: i18n("Settings.Mod.StealthViewOnce", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.StealthViewOnce.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modContent, settingName: .showDeletedBadge, value: SGSimpleSettings.shared.showDeletedBadge, text: i18n("Settings.Mod.DeletedBadge", lang), enabled: true))
+    entries.append(.oneFromManySelector(id: id.count, section: .modContent, settingName: .deletedBadgeText, text: i18n("Settings.Mod.DeletedBadge.Label", lang), value: i18n("Settings.Mod.DeletedBadge.Label.\(SGSimpleSettings.shared.deletedBadgeText)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
+    entries.append(.oneFromManySelector(id: id.count, section: .modContent, settingName: .deletedBadgeColor, text: i18n("Settings.Mod.DeletedBadge.Color", lang), value: i18n("Settings.Mod.DeletedBadge.Color.\(SGSimpleSettings.shared.deletedBadgeColor)", lang), enabled: SGSimpleSettings.shared.showDeletedBadge))
+    entries.append(.toggle(id: id.count, section: .modContent, settingName: .saveEditHistory, value: SGSimpleSettings.shared.saveEditHistory, text: i18n("Settings.Mod.EditHistory", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.EditHistory.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modContent, settingName: .bypassIOSRestrictions, value: SGSimpleSettings.shared.bypassIOSRestrictions, text: i18n("Settings.Mod.BypassRestrictions", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.BypassRestrictions.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modContent, settingName: .hideSponsoredMessages, value: SGSimpleSettings.shared.hideSponsoredMessages, text: i18n("Settings.Mod.HideSponsored", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.HideSponsored.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modContent, settingName: .hideBlockedUsers, value: SGSimpleSettings.shared.hideBlockedUsers, text: i18n("Settings.Mod.HideBlocked", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modPremium, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modPremium, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
+    entries.append(.header(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
     let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode && SGSimpleSettings.shared.stealthViewOnce && SGSimpleSettings.shared.ignoreProtectedContent
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.All.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostReadReceipts, value: SGSimpleSettings.shared.ghostReadReceipts, text: i18n("Settings.Mod.Ghost.ReadReceipts", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.ReadReceipts.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostTyping, value: SGSimpleSettings.shared.ghostTyping, text: i18n("Settings.Mod.Ghost.Typing", lang), enabled: true))
-    entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostOnlineStatus, value: SGSimpleSettings.shared.ghostOnlineStatus, text: i18n("Settings.Mod.Ghost.OnlineStatus", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.All.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostReadReceipts, value: SGSimpleSettings.shared.ghostReadReceipts, text: i18n("Settings.Mod.Ghost.ReadReceipts", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.ReadReceipts.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostTyping, value: SGSimpleSettings.shared.ghostTyping, text: i18n("Settings.Mod.Ghost.Typing", lang), enabled: true))
+    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostOnlineStatus, value: SGSimpleSettings.shared.ghostOnlineStatus, text: i18n("Settings.Mod.Ghost.OnlineStatus", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.Notice", lang)))
     
     return filterSGItemListUIEntrires(entries: entries, by: state.searchQuery)
 }
