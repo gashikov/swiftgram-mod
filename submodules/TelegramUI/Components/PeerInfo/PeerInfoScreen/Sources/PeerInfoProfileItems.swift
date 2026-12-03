@@ -199,11 +199,11 @@ func infoItems(
                 interaction.requestLayout(animated)
             }))
         }
-        if isMyProfile && user.id == context.account.peerId {
+        if isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
             let accountId = context.account.peerId.toInt64()
             for (index, localName) in SGSimpleSettings.shared.nexgramLocalUsernames(accountId: accountId).enumerated() {
                 let isRussian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13000 + index, label: isRussian ? "Имя пользователя" : "Username", text: "@" + localName, textColor: .accent, action: { _, _ in
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13000 + index, label: isRussian ? "✦ Имя пользователя" : "✦ Username", text: "@" + localName, textColor: .accent, action: { _, _ in
                     guard let controller = interaction.getController() else { return }
                     nexgramPresentCollectibleCard(context: context, controller: controller, value: localName, isPhone: false)
                 }, longTapAction: nil, contextAction: nil, requestLayout: { animated in

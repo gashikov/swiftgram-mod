@@ -298,6 +298,13 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                 }
             }
             
+            if component.initialData.isPreview {
+                let info = component.initialData.collectibleItemInfo
+                let date = stringForDate(timestamp: info.purchaseDate, strings: environment.strings)
+                let amount = formatTonAmountText(info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat)
+                let russian = environment.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                textText.setAttributedString(NSAttributedString(string: (russian ? "Дата: " : "Date: ") + date + "\n" + (russian ? "Примерная цена: " : "Example price: ") + amount + " TON", font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
+            }
             let currencySymbolRange = (textText.string as NSString).range(of: "~")
             
             if self.currencySymbolIcon == nil {
@@ -423,6 +430,7 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
             contentHeight += textSize.height
             contentHeight += 21.0
             
+            if !component.initialData.isPreview {
             let buttonSize = self.button.update(
                 transition: transition,
                 component: AnyComponent(ButtonComponent(
@@ -464,6 +472,9 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
             }
             contentHeight += buttonSize.height
             contentHeight += 5.0
+            } else {
+                self.button.view?.removeFromSuperview()
+            }
             
             let copyButtonTitle: String
             switch component.initialData.subject {
@@ -491,7 +502,7 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                         let toastText: String
                         switch component.initialData.subject {
                         case let .username(username):
-                            UIPasteboard.general.string = "https://t.me/\(username.username)"
+                            UIPasteboard.general.string = component.initialData.isPreview ? "@\(username.username)" : "https://t.me/\(username.username)"
                             toastText = environment.strings.Conversation_LinkCopied
                         case let .phoneNumber(phoneNumber):
                             let formattedPhoneNumber = formatPhoneNumber(context: component.context, number: phoneNumber.phoneNumber)
@@ -682,10 +693,12 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
     public final class InitialData: CollectibleItemInfoScreenInitialData {
         fileprivate let peer: EnginePeer?
         fileprivate let subject: ResolvedSubject
+        fileprivate let isPreview: Bool
         
-        fileprivate init(peer: EnginePeer?, subject: ResolvedSubject) {
+        fileprivate init(peer: EnginePeer?, subject: ResolvedSubject, isPreview: Bool = false) {
             self.peer = peer
             self.subject = subject
+            self.isPreview = isPreview
         }
         
         public var collectibleItemInfo: TelegramCollectibleItemInfo {
@@ -713,6 +726,17 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
         fatalError("init(coder:) has not been implemented")
     }
     
+    /// Construct a view-only preview without querying Fragment or implying server ownership.
+    public static func previewData(peer: EnginePeer?, value: String, isPhone: Bool, date: Int32, nanotons: Int64) -> InitialData {
+        let subject: TelegramCollectibleItemInfo.Subject = isPhone ? .phoneNumber(value) : .username(value)
+        let info = TelegramCollectibleItemInfo(subject: subject, purchaseDate: date, currency: "USD", currencyAmount: 0, cryptoCurrency: "TON", cryptoCurrencyAmount: nanotons, url: "")
+        if isPhone {
+            return InitialData(peer: peer, subject: .phoneNumber(ResolvedSubject.PhoneNumber(phoneNumber: value, info: info)), isPreview: true)
+        } else {
+            return InitialData(peer: peer, subject: .username(ResolvedSubject.Username(username: value, info: info)), isPreview: true)
+        }
+    }
+
     public static func initialData(context: AccountContext, peerId: EnginePeer.Id, subject: CollectibleItemInfoScreenSubject) -> Signal<CollectibleItemInfoScreenInitialData?, NoError> {
         switch subject {
         case let .username(username):

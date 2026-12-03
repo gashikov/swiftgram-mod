@@ -658,6 +658,7 @@ public class SGSimpleSettings {
         guard compact.hasPrefix("+888"), compact.count >= 5, compact.count <= 16,
               compact.dropFirst().allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return false }
         UserDefaults.standard.set(compact, forKey: key)
+        _ = self.nexgramCollectiblePreviewMetadata(value: compact, isPhone: true, accountId: accountId)
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
         return true
     }
@@ -797,6 +798,7 @@ public class SGSimpleSettings {
         guard names.count < 100 else { return false }
         if !names.contains(where: { $0.lowercased() == name.lowercased() }) { names.append(name) }
         UserDefaults.standard.set(names, forKey: localAppearanceKey("localUsernames", accountId: accountId))
+        _ = self.nexgramCollectiblePreviewMetadata(value: name, isPhone: false, accountId: accountId)
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
         return true
     }
@@ -805,6 +807,20 @@ public class SGSimpleSettings {
         let names = nexgramLocalUsernames(accountId: accountId).filter { $0.lowercased() != value.lowercased() }
         UserDefaults.standard.set(names, forKey: localAppearanceKey("localUsernames", accountId: accountId))
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    /// Synthetic preview data, not a Fragment transaction or server ownership.
+    public func nexgramCollectiblePreviewMetadata(value: String, isPhone: Bool, accountId: Int64) -> (date: Int32, nanotons: Int64) {
+        let field = "collectiblePreview." + (isPhone ? "phone." : "username.") + value.lowercased()
+        let key = localAppearanceKey(field, accountId: accountId)
+        let defaults = UserDefaults.standard
+        if let stored = defaults.dictionary(forKey: key), let date = stored["date"] as? NSNumber, let amount = stored["nanotons"] as? NSNumber {
+            return (date.int32Value, amount.int64Value)
+        }
+        let date = Int32(clamping: Int(Date().timeIntervalSince1970))
+        let amount: Int64 = 1_000_000_000
+        defaults.set(["date": NSNumber(value: date), "nanotons": NSNumber(value: amount)], forKey: key)
+        return (date, amount)
     }
 
     public static let localPremiumUIChanged = Notification.Name("SGLocalPremiumUIChanged")
