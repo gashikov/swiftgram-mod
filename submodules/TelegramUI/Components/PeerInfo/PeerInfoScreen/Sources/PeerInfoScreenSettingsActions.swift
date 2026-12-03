@@ -237,7 +237,7 @@ extension PeerInfoScreenNode {
                     sheet.addAction(UIAlertAction(title: russian ? "Добавить номер (+888)" : "Add number (+888)", style: .default, handler: { [weak self, weak controller] _ in
                         guard let self, let controller, SGSimpleSettings.shared.newLocalPremiumUI, self.peerId == self.context.account.peerId else { return }
                         let accountId = self.context.account.peerId.toInt64()
-                        let alert = UIAlertController(title: "+888", message: russian ? "Отображается только в приложении; номер входа не изменится." : "Displayed only in the app; your login number will not change.", preferredStyle: .alert)
+                        let alert = UIAlertController(title: "+888", message: russian ? "Номер входа Telegram не изменится." : "Your Telegram login number will not change.", preferredStyle: .alert)
                         alert.addTextField { field in
                             field.keyboardType = .phonePad
                             field.placeholder = "+888"
