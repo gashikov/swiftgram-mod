@@ -226,6 +226,7 @@ enum TopicsLimitedReason {
 }
 
 final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodeProtocol, ASScrollViewDelegate {
+    private var nexgramCollectionObserver: NSObjectProtocol?
     weak var controller: PeerInfoScreenImpl?
     
     let context: AccountContext
@@ -519,6 +520,9 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         self.paneContainerNode = PeerInfoPaneContainerNode(context: context, updatedPresentationData: controller.updatedPresentationData, peerId: peerId, chatLocation: chatLocation, sharedMediaFromForumTopic: sharedMediaFromForumTopic, chatLocationContextHolder: chatLocationContextHolder, isMediaOnly: self.isMediaOnly, initialPaneKey: initialPaneKey, initialStoryFolderId: switchToStoryFolder, initialGiftCollectionId: switchToGiftCollection, switchToMediaTarget: switchToMediaTarget)
         
         super.init()
+        self.nexgramCollectionObserver = NotificationCenter.default.addObserver(forName: SGSimpleSettings.localPremiumUIChanged, object: nil, queue: .main, using: { [weak self] _ in
+            self?.requestLayout(animated: false)
+        })
         
         self.paneContainerNode.parentController = controller
         
@@ -2481,6 +2485,10 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             }
         }
         
+        self.headerNode.openLocalGift = { [weak self] record in
+            guard let self, let controller = self.controller else { return }
+            nexgramPresentLocalGiftDetails(context: self.context, controller: controller, presentationData: self.presentationData, record: record)
+        }
         self.headerNode.openUniqueGift = { [weak self] _, slug in
             guard let self, let profileGifts = self.data?.profileGiftsContext else {
                 return
@@ -2770,6 +2778,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
     }
 
     deinit {
+        if let observer = self.nexgramCollectionObserver { NotificationCenter.default.removeObserver(observer) }
         self.dataDisposable?.dispose()
         self.walletStickersPreloadDisposable.dispose()
         self.hiddenMediaDisposable?.dispose()

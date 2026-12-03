@@ -653,17 +653,15 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                 }
                 if let sourceIcon {
                     let side = max(9.0, dateFont.pointSize)
-                    if let icon = generateImage(CGSize(width: side, height: side), contextGenerator: { size, context in
-                        context.clear(CGRect(origin: .zero, size: size))
-                        UIGraphicsPushContext(context)
-                        sourceIcon.draw(in: CGRect(origin: .zero, size: size))
-                        UIGraphicsPopContext()
-                    }) {
-                        let placeholder = NSMutableAttributedString(attributedString: NSAttributedString(string: "\u{25A0}", font: dateFont, textColor: destructiveColor))
-                        placeholder.addAttribute(.attachment, value: icon, range: NSRange(location: 0, length: placeholder.length))
-                        combined.append(placeholder)
-                        combined.append(NSAttributedString(string: " ", font: dateFont, textColor: dateColor))
+                    // UIKit's renderer has the correct top-left origin. Drawing a
+                    // UIImage in the old raw CoreGraphics context flipped the lid.
+                    let icon = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
+                        sourceIcon.draw(in: CGRect(x: 0.0, y: 0.0, width: side, height: side))
                     }
+                    let placeholder = NSMutableAttributedString(attributedString: NSAttributedString(string: "\u{25A0}", font: dateFont, textColor: destructiveColor))
+                    placeholder.addAttribute(.attachment, value: icon, range: NSRange(location: 0, length: placeholder.length))
+                    combined.append(placeholder)
+                    combined.append(NSAttributedString(string: " ", font: dateFont, textColor: dateColor))
                 }
                 combined.append(NSAttributedString(string: label + " ", font: dateFont, textColor: markerColor))
                 combined.append(NSAttributedString(string: rest, font: dateFont, textColor: dateColor))

@@ -6,9 +6,10 @@ import SGSimpleSettings
 import SwiftSignalKit
 import TelegramCore
 import TelegramPresentationData
+import TelegramStringFormatting
 
 // Local-only viewer: it never creates a server gift reference, sale or transfer.
-func nexgramPresentLocalGiftDetails(context: AccountContext, controller: ViewController, presentationData: PresentationData, record: NexgramLocalGift) {
+public func nexgramPresentLocalGiftDetails(context: AccountContext, controller: ViewController, presentationData: PresentationData, record: NexgramLocalGift) {
     controller.present(UINavigationController(rootViewController: NexgramLocalGiftDetailsController(context: context, presentationData: presentationData, record: record)), animated: true)
 }
 
@@ -21,6 +22,8 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
     private let giftContainer = UIView()
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
+    private let ownerLabel = UILabel()
+    private var peerDisposable: Disposable?
 
     init(context: AccountContext, presentationData: PresentationData, record: NexgramLocalGift) {
         self.context = context
@@ -33,11 +36,13 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
     }
 
     required init?(coder: NSCoder) { preconditionFailure() }
+    deinit { self.peerDisposable?.dispose() }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         self.view.backgroundColor = self.presentationData.theme.list.blocksBackgroundColor
-        self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: self.russian ? "Закрыть" : "Close", style: .done, target: self, action: #selector(self.close))
+        self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: self.russian ? "Закрыть" : "Close", style: .done, target: self, action: #selector(self.close))
+        self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "⋯", style: .plain, target: self, action: #selector(self.moreActions))
         self.view.addSubview(self.scrollView)
         self.scrollView.translatesAutoresizingMaskIntoConstraints = false
         self.stack.axis = .vertical
@@ -65,17 +70,60 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
         var lines = [self.russian ? "Только на этом iPhone. Владение не подтверждается." : "Only on this iPhone. This does not indicate ownership."]
         for attribute in self.record.gift.attributes {
             switch attribute {
-            case let .model(name, _, _, _): lines.append((self.russian ? "Модель: " : "Model: ") + name)
-            case let .pattern(name, _, _): lines.append((self.russian ? "Узор: " : "Pattern: ") + name)
-            case let .backdrop(name, _, _, _, _, _, _): lines.append((self.russian ? "Фон: " : "Backdrop: ") + name)
+            case let .model(name, _, rarity, _): lines.append((self.russian ? "Модель: " : "Model: ") + name + self.rarityText(rarity))
+            case let .pattern(name, _, rarity): lines.append((self.russian ? "Узор: " : "Pattern: ") + name + self.rarityText(rarity))
+            case let .backdrop(name, _, _, _, _, _, rarity): lines.append((self.russian ? "Фон: " : "Backdrop: ") + name + self.rarityText(rarity))
             case .originalInfo: break
             }
         }
+        lines.append((self.russian ? "Выпущено: " : "Issued: ") + "\(self.record.gift.availability.issued) / \(self.record.gift.availability.total)")
+        if let amount = self.record.gift.valueAmount, let currency = self.record.gift.valueCurrency {
+            lines.append((self.russian ? "Оценка: ~" : "Estimated value: ~") + formatCurrencyAmount(amount, currency: currency))
+        }
         label.text = lines.joined(separator: "\n")
         self.stack.addArrangedSubview(label)
-        self.stack.addArrangedSubview(self.button(self.russian ? "Применить оформление" : "Apply appearance", action: #selector(self.applyAppearance)))
-        self.stack.addArrangedSubview(self.button(self.record.pinned ? (self.russian ? "Открепить" : "Unpin") : (self.russian ? "Закрепить" : "Pin"), action: #selector(self.togglePin)))
-        self.stack.addArrangedSubview(self.button(self.russian ? "Убрать из моего профиля" : "Remove from my profile", action: #selector(self.removeGift)))
+        self.ownerLabel.numberOfLines = 0
+        self.ownerLabel.textAlignment = .center
+        self.ownerLabel.textColor = self.presentationData.theme.list.itemPrimaryTextColor
+        self.ownerLabel.font = .preferredFont(forTextStyle: .body)
+        self.ownerLabel.text = self.russian ? "В моей локальной коллекции" : "In my local collection"
+        self.stack.addArrangedSubview(self.ownerLabel)
+        self.peerDisposable = (self.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId)) |> deliverOnMainQueue).start(next: { [weak self] peer in
+            guard let self, let peer else { return }
+            let name = peer.displayTitle(strings: self.presentationData.strings, displayOrder: self.presentationData.nameDisplayOrder)
+            self.ownerLabel.text = (self.russian ? "В моей коллекции: " : "In my collection: ") + name
+        })
+        self.stack.addArrangedSubview(self.button(self.russian ? "Носить" : "Wear", action: #selector(self.applyAppearance)))
+        self.stack.addArrangedSubview(self.button(self.russian ? "Передать" : "Transfer", action: #selector(self.cannotTransfer)))
+        self.stack.addArrangedSubview(self.button(self.russian ? "Продать" : "Sell", action: #selector(self.cannotTransfer)))
+    }
+
+    private func rarityText(_ rarity: StarGift.UniqueGift.Attribute.Rarity) -> String {
+        switch rarity {
+        case let .permille(value): return String(format: " (%.1f%%)", Double(value) / 10.0)
+        case .rare: return self.russian ? " (редкая)" : " (rare)"
+        case .epic: return self.russian ? " (эпическая)" : " (epic)"
+        case .legendary: return self.russian ? " (легендарная)" : " (legendary)"
+        case .uncommon: return self.russian ? " (необычная)" : " (uncommon)"
+        }
+    }
+
+    @objc private func cannotTransfer() {
+        self.showError(self.russian ? "Это подарок из вашей локальной коллекции. Передать или продать его нельзя." : "This gift is in your local collection. It cannot be transferred or sold.")
+    }
+
+    @objc private func moreActions() {
+        let alert = UIAlertController(title: self.title, message: nil, preferredStyle: .actionSheet)
+        alert.addAction(UIAlertAction(title: self.record.pinned ? (self.russian ? "Открепить" : "Unpin") : (self.russian ? "Закрепить" : "Pin"), style: .default, handler: { [weak self] _ in self?.togglePin() }))
+        alert.addAction(UIAlertAction(title: self.record.visibleInProfile ? (self.russian ? "Скрыть" : "Hide") : (self.russian ? "Показать в профиле" : "Show in profile"), style: .default, handler: { [weak self] _ in
+            guard let self else { return }
+            let _ = nexgramSetLocalGiftVisible(account: self.context.account, slug: self.record.gift.slug, visible: !self.record.visibleInProfile).start()
+            self.dismiss(animated: true)
+        }))
+        alert.addAction(UIAlertAction(title: self.russian ? "Убрать из моей коллекции" : "Remove from my collection", style: .destructive, handler: { [weak self] _ in self?.removeGift() }))
+        alert.addAction(UIAlertAction(title: self.russian ? "Отмена" : "Cancel", style: .cancel))
+        alert.popoverPresentationController?.barButtonItem = self.navigationItem.rightBarButtonItem
+        self.present(alert, animated: true)
     }
 
     private func button(_ title: String, action: Selector) -> UIButton {

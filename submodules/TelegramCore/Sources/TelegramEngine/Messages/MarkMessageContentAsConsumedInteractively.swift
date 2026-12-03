@@ -12,7 +12,7 @@ func _internal_markMessageContentAsConsumedInteractively(postbox: Postbox, messa
             // readMessageContents / secret-chat readMessagesContent operation is queued, so
             // the sender keeps seeing it as unopened. Turn the setting off to mark a message
             // as viewed normally.
-            if SGSimpleSettings.shared.stealthViewOnce && message.attributes.contains(where: { $0 is ConsumableContentMessageAttribute }) {
+            if SGSimpleSettings.shared.stealthViewOnce && !(message.containsSecretMedia && message.media.contains(where: { $0 is TelegramMediaImage })) && message.attributes.contains(where: { $0 is ConsumableContentMessageAttribute }) {
                 return
             }
             var updateMessage = false

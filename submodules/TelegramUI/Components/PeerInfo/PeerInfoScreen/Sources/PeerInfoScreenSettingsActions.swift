@@ -425,7 +425,7 @@ private final class NexgramLocalPremiumController: UIViewController {
         star.textColor = .systemPurple
         star.textAlignment = .center
         let title = UILabel()
-        title.text = self.russian ? "Локальное оформление активно" : "Local appearance active"
+        title.text = self.russian ? "Оформление Premium активно на этом iPhone" : "Premium appearance is active on this iPhone"
         title.font = .preferredFont(forTextStyle: .title2)
         title.textAlignment = .center
         title.numberOfLines = 0
@@ -435,7 +435,17 @@ private final class NexgramLocalPremiumController: UIViewController {
         description.textColor = .secondaryLabel
         description.textAlignment = .center
         description.numberOfLines = 0
-        let stack = UIStackView(arrangedSubviews: [star, title, description])
+        let features = UILabel()
+        features.text = self.russian ? "★  Локальный статус и оформление профиля\n★  Цвета и фон профиля\n★  Коллекция подарков для просмотра" : "★  Local profile status and appearance\n★  Profile colors and background\n★  Local gift viewing collection"
+        features.font = .preferredFont(forTextStyle: .body)
+        features.textAlignment = .left
+        features.numberOfLines = 0
+        if !UIAccessibility.isReduceMotionEnabled {
+            UIView.animate(withDuration: 1.6, delay: 0.0, options: [.autoreverse, .repeat, .allowUserInteraction], animations: {
+                star.transform = CGAffineTransform(scaleX: 1.08, y: 1.08)
+            })
+        }
+        let stack = UIStackView(arrangedSubviews: [star, title, features, description])
         stack.axis = .vertical
         stack.spacing = 20.0
         stack.translatesAutoresizingMaskIntoConstraints = false

@@ -775,6 +775,38 @@ public class SGSimpleSettings {
     }
 
     // UI-only capability: never use this to authorize network requests or mutate a peer.
+    /// Local viewing collection controls; never changes Telegram profile data.
+    public func nexgramShowProfileAdd(accountId: Int64) -> Bool {
+        let key = localAppearanceKey("showCollectionAdd", accountId: accountId)
+        return (UserDefaults.standard.object(forKey: key) as? NSNumber)?.boolValue ?? true
+    }
+
+    public func setNexgramShowProfileAdd(_ value: Bool, accountId: Int64) {
+        UserDefaults.standard.set(value, forKey: localAppearanceKey("showCollectionAdd", accountId: accountId))
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func nexgramLocalUsernames(accountId: Int64) -> [String] {
+        return UserDefaults.standard.stringArray(forKey: localAppearanceKey("localUsernames", accountId: accountId)) ?? []
+    }
+
+    @discardableResult public func addNexgramLocalUsername(_ value: String, accountId: Int64) -> Bool {
+        let name = value.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "@"))
+        guard (4...32).contains(name.utf8.count), name.utf8.allSatisfy({ ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || ($0 >= 48 && $0 <= 57) || $0 == 95 }) else { return false }
+        var names = nexgramLocalUsernames(accountId: accountId)
+        guard names.count < 100 else { return false }
+        if !names.contains(where: { $0.lowercased() == name.lowercased() }) { names.append(name) }
+        UserDefaults.standard.set(names, forKey: localAppearanceKey("localUsernames", accountId: accountId))
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+        return true
+    }
+
+    public func removeNexgramLocalUsername(_ value: String, accountId: Int64) {
+        let names = nexgramLocalUsernames(accountId: accountId).filter { $0.lowercased() != value.lowercased() }
+        UserDefaults.standard.set(names, forKey: localAppearanceKey("localUsernames", accountId: accountId))
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
     public static let localPremiumUIChanged = Notification.Name("SGLocalPremiumUIChanged")
 
     @UserDefault(key: Keys.newLocalPremiumUI.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)

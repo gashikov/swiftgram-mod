@@ -36,7 +36,7 @@ func nexgramLocalGiftItemComponent(
         isPinned: record.pinned,
         isEditing: false,
         mode: .profile,
-        allowAnimations: true,
+        allowAnimations: !UIAccessibility.isReduceMotionEnabled,
         action: openLocalDetails,
         contextAction: nil
     )

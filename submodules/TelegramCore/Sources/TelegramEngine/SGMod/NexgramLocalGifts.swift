@@ -45,20 +45,23 @@ public struct NexgramLocalGift: Codable, Equatable {
     public let addedAt: Int32
     /// Display order on this device only; unrelated to Telegram's pinned gifts.
     public let pinned: Bool
+    public let visibleInProfile: Bool
 
-    public init(gift: StarGift.UniqueGift, addedAt: Int32, pinned: Bool = false) {
+    public init(gift: StarGift.UniqueGift, addedAt: Int32, pinned: Bool = false, visibleInProfile: Bool = true) {
         self.gift = gift
         self.addedAt = addedAt
         self.pinned = pinned
+        self.visibleInProfile = visibleInProfile
     }
 
-    private enum CodingKeys: String, CodingKey { case gift, addedAt, pinned }
+    private enum CodingKeys: String, CodingKey { case gift, addedAt, pinned, visibleInProfile }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.gift = try container.decode(StarGift.UniqueGift.self, forKey: .gift)
         self.addedAt = try container.decode(Int32.self, forKey: .addedAt)
         self.pinned = try container.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
+        self.visibleInProfile = try container.decodeIfPresent(Bool.self, forKey: .visibleInProfile) ?? true
     }
 }
 
@@ -93,7 +96,8 @@ public func nexgramSaveLocalGift(account: Account, requestedSlug: String, gift: 
         let entry = NexgramLocalGift(
             gift: gift,
             addedAt: previous?.addedAt ?? Int32(clamping: Int(Date().timeIntervalSince1970)),
-            pinned: previous?.pinned ?? false
+            pinned: previous?.pinned ?? false,
+            visibleInProfile: previous?.visibleInProfile ?? true
         )
         guard let contents = CodableEntry(entry) else { return .encodingFailed }
         transaction.addOrMoveToFirstPositionOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, item: OrderedItemListEntry(id: key, contents: contents), removeTailIfCountExceeds: nil)
@@ -139,9 +143,22 @@ public func nexgramSetLocalGiftPinned(account: Account, slug: String, pinned: Bo
     return account.postbox.transaction { transaction -> Bool in
         guard let entry = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key),
               let previous = entry.contents.get(NexgramLocalGift.self),
-              let contents = CodableEntry(NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: pinned)) else {
+              let contents = CodableEntry(NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: pinned, visibleInProfile: previous.visibleInProfile)) else {
             return false
         }
+        transaction.updateOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key, item: contents)
+        return true
+    }
+}
+
+/// Changes local profile visibility without touching server ownership or pin state.
+public func nexgramSetLocalGiftVisible(account: Account, slug: String, visible: Bool) -> Signal<Bool, NoError> {
+    guard let valid = nexgramLocalGiftSlug(from: slug) else { return .single(false) }
+    let key = nexgramLocalGiftKey(valid)
+    return account.postbox.transaction { transaction -> Bool in
+        guard let entry = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key),
+              let previous = entry.contents.get(NexgramLocalGift.self),
+              let contents = CodableEntry(NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: previous.pinned, visibleInProfile: visible)) else { return false }
         transaction.updateOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key, item: contents)
         return true
     }

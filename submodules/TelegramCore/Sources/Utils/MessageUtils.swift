@@ -541,6 +541,9 @@ public extension Message {
     // (view-once / self-destruct) media and the view-once timeout. When the setting
     // is on, all such media behaves like regular content.
     func isSaveRestricted() -> Bool {
+        if self.containsSecretMedia && self.media.contains(where: { $0 is TelegramMediaImage }) {
+            return true
+        }
         if SGSimpleSettings.shared.ignoreProtectedContent {
             return false
         }
@@ -559,6 +562,9 @@ public extension Message {
     // MARK: Swiftgram Mod — same for forwarding, which is additionally always hidden
     // in secret chats by stock behavior.
     func isForwardRestricted() -> Bool {
+        if self.containsSecretMedia && self.media.contains(where: { $0 is TelegramMediaImage }) {
+            return true
+        }
         if SGSimpleSettings.shared.ignoreProtectedContent {
             return false
         }
@@ -575,6 +581,9 @@ public extension Message {
     }
 
     func isCopyProtected() -> Bool {
+        if self.containsSecretMedia && self.media.contains(where: { $0 is TelegramMediaImage }) {
+            return true
+        }
         // MARK: Swiftgram Mod — unrestricted saving: when enabled, treat protected
         // content (noforwards chats and channels) as regular content. The media bytes are
         // already on the device to display them; the restriction is client-side only.

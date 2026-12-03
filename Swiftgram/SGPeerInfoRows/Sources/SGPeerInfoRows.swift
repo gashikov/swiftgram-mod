@@ -1,3 +1,4 @@
+import SGSettingsUI
 import SGSimpleSettings
 import SGStrings
 import CountrySelectionUI
@@ -157,7 +158,7 @@ func sgPeerInfoSettingsItems(context: AccountContext, paymentsEnabled: Bool, pre
     }
 
     var items: [PeerInfoScreenItem] = []
-    items.append(PeerInfoScreenDisclosureItem(id: 1, label: swiftgramLabel, text: "Nexgram", icon: PresentationResourcesSettings.swiftgram, action: {
+    items.append(PeerInfoScreenDisclosureItem(id: 1, label: swiftgramLabel, text: "Nexgram", icon: nexgramInternalLogo(), action: {
         interaction.openSettings(.swiftgram)
     }))
     return items

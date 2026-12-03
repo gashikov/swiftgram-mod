@@ -408,3 +408,7 @@
 "Nexgram.DeletionAlerts.Notice" = "A local notification appears only when the app receives an event. It does not identify who deleted the message; delivery in the background or while closed is not guaranteed.";
 
 "Nexgram.Ghost.StoryNotice" = "Locally attempts to suppress story view receipts. Telegram does not confirm invisibility; it is not guaranteed.";
+
+"Nexgram.Collection.Title" = "Collection";
+
+"Nexgram.Logo.Title" = "Appearance · Logo";

@@ -6,56 +6,34 @@ import MtProtoKit
 import EncryptionProvider
 import SGSimpleSettings
 
-// MARK: Swiftgram Mod — anti-revoke: instead of deleting server-deleted messages, flag
-// them with SGDeletedMessageAttribute so the UI can mark them. Self-scheduled on the
-// postbox transaction queue; idempotent when a state replay re-delivers the same update.
-private func sgMarkMessagesAsDeleted(postbox: Postbox, messageIds: [MessageId]) {
-    guard !messageIds.isEmpty else {
-        return
-    }
+// Mark only records already resolved by Postbox. Unknown global ids carry no
+// peer and must never be guessed. Run inside replay, after preceding adds.
+private func nexgramMarkRemoteDeleted(transaction: Transaction, mediaBox: MediaBox, messageIds: [MessageId]) {
+    var resourceIds: [MediaResourceId] = []
     let timestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970)
-    let _ = (postbox.transaction { transaction -> Void in
-        for id in messageIds {
-            if let message = transaction.getMessage(id) {
-                if !message.attributes.contains(where: { $0 is SGDeletedMessageAttribute }) {
-                    sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp, detectedRemoteDeletion: true)
-                    transaction.updateMessage(id, update: { current in
-                        var storeForwardInfo: StoreMessageForwardInfo?
-                        if let forwardInfo = current.forwardInfo {
-                            storeForwardInfo = StoreMessageForwardInfo(authorId: forwardInfo.author?.id, sourceId: forwardInfo.source?.id, sourceMessageId: forwardInfo.sourceMessageId, date: forwardInfo.date, authorSignature: forwardInfo.authorSignature, psaType: forwardInfo.psaType, flags: forwardInfo.flags)
-                        }
-                        return .update(StoreMessage(id: current.id, customStableId: nil, globallyUniqueId: current.globallyUniqueId, groupingKey: current.groupingKey, threadId: current.threadId, timestamp: current.timestamp, flags: StoreMessageFlags(current.flags), tags: current.tags, globalTags: current.globalTags, localTags: current.localTags, forwardInfo: storeForwardInfo, authorId: current.author?.id, text: current.text, attributes: current.attributes + [SGDeletedMessageAttribute(timestamp: timestamp)], media: current.media))
-                    })
-                }
-            }
+    for id in messageIds {
+        guard let message = transaction.getMessage(id) else { continue }
+        // Never retain self-destructing photos through the anti-revoke path.
+        if message.containsSecretMedia && message.media.contains(where: { $0 is TelegramMediaImage }) {
+            transaction.deleteMessages([id], forEachMedia: { media in
+                addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
+            })
+            continue
         }
-    }).start()
-}
-
-private func sgMarkMessagesAsDeletedWithGlobalIds(postbox: Postbox, globalIds: [Int32]) {
-    guard !globalIds.isEmpty else {
-        return
+        guard !message.attributes.contains(where: { $0 is SGDeletedMessageAttribute }) else { continue }
+        sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp, detectedRemoteDeletion: true)
+        transaction.updateMessage(id, update: { current in
+            var storeForwardInfo: StoreMessageForwardInfo?
+            if let forwardInfo = current.forwardInfo {
+                storeForwardInfo = StoreMessageForwardInfo(authorId: forwardInfo.author?.id, sourceId: forwardInfo.source?.id, sourceMessageId: forwardInfo.sourceMessageId, date: forwardInfo.date, authorSignature: forwardInfo.authorSignature, psaType: forwardInfo.psaType, flags: forwardInfo.flags)
+            }
+            return .update(StoreMessage(id: current.id, customStableId: nil, globallyUniqueId: current.globallyUniqueId, groupingKey: current.groupingKey, threadId: current.threadId, timestamp: current.timestamp, flags: StoreMessageFlags(current.flags), tags: current.tags, globalTags: current.globalTags, localTags: current.localTags, forwardInfo: storeForwardInfo, authorId: current.author?.id, text: current.text, attributes: current.attributes + [SGDeletedMessageAttribute(timestamp: timestamp)], media: current.media))
+        })
     }
-    let timestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970)
-    let _ = (postbox.transaction { transaction -> Void in
-        let messageIds = transaction.messageIdsForGlobalIds(globalIds)
-        for id in messageIds {
-            if let message = transaction.getMessage(id) {
-                if !message.attributes.contains(where: { $0 is SGDeletedMessageAttribute }) {
-                    sgAddDeletedMessagesLogEntry(transaction: transaction, message: message, deletedDate: timestamp, detectedRemoteDeletion: true)
-                    transaction.updateMessage(id, update: { current in
-                        var storeForwardInfo: StoreMessageForwardInfo?
-                        if let forwardInfo = current.forwardInfo {
-                            storeForwardInfo = StoreMessageForwardInfo(authorId: forwardInfo.author?.id, sourceId: forwardInfo.source?.id, sourceMessageId: forwardInfo.sourceMessageId, date: forwardInfo.date, authorSignature: forwardInfo.authorSignature, psaType: forwardInfo.psaType, flags: forwardInfo.flags)
-                        }
-                        return .update(StoreMessage(id: current.id, customStableId: nil, globallyUniqueId: current.globallyUniqueId, groupingKey: current.groupingKey, threadId: current.threadId, timestamp: current.timestamp, flags: StoreMessageFlags(current.flags), tags: current.tags, globalTags: current.globalTags, localTags: current.localTags, forwardInfo: storeForwardInfo, authorId: current.author?.id, text: current.text, attributes: current.attributes + [SGDeletedMessageAttribute(timestamp: timestamp)], media: current.media))
-                    })
-                }
-            }
-        }
-    }).start()
+    if !resourceIds.isEmpty {
+        let _ = mediaBox.removeCachedResources(Array(Set(resourceIds)), force: true).start()
+    }
 }
-
 
 private func reactionGeneratedEvent(_ previousReactions: ReactionsMessageAttribute?, _ updatedReactions: ReactionsMessageAttribute?, message: Message, transaction: Transaction) -> (reactionAuthor: Peer, reaction: MessageReaction.Reaction, message: Message, timestamp: Int32)? {
     if let updatedReactions = updatedReactions, !message.flags.contains(.Incoming), message.id.peerId.namespace == Namespaces.Peer.CloudUser {
@@ -1029,7 +1007,7 @@ private func finalStateWithUpdatesAndServerTime(accountPeerId: PeerId, postbox: 
                         // machine sees a hole and refetches the difference, which would
                         // replay the deletion anyway
                         if SGSimpleSettings.shared.keepDeletedMessages {
-                            sgMarkMessagesAsDeleted(postbox: postbox, messageIds: messages.map({ MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: $0) }))
+                            updatedState.nexgramMarkDeletedMessages(messages.map({ MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: $0) }))
                         } else {
                             updatedState.deleteMessages(messages.map({ MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: $0) }))
                         }
@@ -1126,7 +1104,7 @@ private func finalStateWithUpdatesAndServerTime(accountPeerId: PeerId, postbox: 
                 // server-side (delete-for-everyone in private chats and basic groups),
                 // flagging them for the deleted marker. The pts gap still advances.
                 if SGSimpleSettings.shared.keepDeletedMessages {
-                    sgMarkMessagesAsDeletedWithGlobalIds(postbox: postbox, globalIds: updateDeleteMessagesData.messages)
+                    updatedState.nexgramMarkDeletedGlobalIds(updateDeleteMessagesData.messages)
                 } else {
                     updatedState.deleteMessagesWithGlobalIds(updateDeleteMessagesData.messages)
                 }
@@ -3631,7 +3609,7 @@ private func pollChannel(accountPeerId: PeerId, postbox: Postbox, network: Netwo
                     case let .updateDeleteChannelMessages(updateDeleteChannelMessagesData):
                         // MARK: Swiftgram Mod — anti-revoke: same for the channel difference replay
                         if SGSimpleSettings.shared.keepDeletedMessages {
-                            sgMarkMessagesAsDeleted(postbox: postbox, messageIds: updateDeleteChannelMessagesData.messages.map({ MessageId(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: $0) }))
+                            updatedState.nexgramMarkDeletedMessages(updateDeleteChannelMessagesData.messages.map({ MessageId(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: $0) }))
                         } else {
                             let peerId = peer.id
                             updatedState.deleteMessages(updateDeleteChannelMessagesData.messages.map({ MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: $0) }))
@@ -3977,7 +3955,7 @@ private func optimizedOperations(_ operations: [AccountStateMutationOperation]) 
     var currentAddQuickReplyMessages: OptimizeAddMessagesState?
     for operation in operations {
         switch operation {
-        case .DeleteMessages, .DeleteMessagesWithGlobalIds, .EditMessage, .UpsertEphemeralReplacement, .DeleteEphemeralMessages, .UpdateMessagePoll, .UpdateMessageReactions, .UpdateMedia, .MergeApiChats, .MergeApiUsers, .MergePeerPresences, .UpdatePeer, .ReadInbox, .ReadOutbox, .ReadGroupFeedInbox, .ResetReadState, .ResetIncomingReadState, .UpdatePeerChatUnreadMark, .ResetMessageTagSummary, .UpdateNotificationSettings, .UpdateGlobalNotificationSettings, .UpdateSecretChat, .AddSecretMessages, .ReadSecretOutbox, .AddPeerInputActivity, .AddPeerLiveTypingDraftUpdate, .AddPeerLiveTypingDraftStop, .UpdateCachedPeerData, .UpdatePinnedItemIds, .UpdatePinnedSavedItemIds, .UpdatePinnedTopic, .UpdatePinnedTopicOrder, .ReadMessageContents, .UpdateMessageImpressionCount, .UpdateMessageForwardsCount, .UpdateInstalledStickerPacks, .UpdateRecentGifs, .UpdateChatInputState, .UpdateCall, .AddCallSignalingData, .UpdateLangPack, .UpdateMinAvailableMessage, .UpdateIsContact, .UpdatePeerChatInclusion, .UpdateTheme, .SyncChatListFilters, .UpdateChatListFilter, .UpdateChatListFilterOrder, .UpdateReadThread, .UpdateMessagesPinned, .UpdateGroupCallParticipants, .UpdateGroupCall, .UpdateGroupCallChainBlocks, .UpdateGroupCallMessage, .UpdateGroupCallOpaqueMessage, .UpdateAutoremoveTimeout, .UpdateAttachMenuBots, .UpdateAudioTranscription, .UpdateConfig, .UpdateExtendedMedia, .ResetForumTopic, .UpdateStory, .UpdateReadStories, .UpdateStoryStealthMode, .UpdateStorySentReaction, .UpdateNewAuthorization, .UpdateNewBotConnection, .UpdateWebBrowserSettings, .UpdateWebBrowserException, .UpdateWallpaper, .UpdateStarsBalance, .UpdateStarsRevenueStatus, .UpdateStarsReactionsDefaultPrivacy, .ReportMessageDelivery, .UpdateMonoForumNoPaidException, .UpdateReadFeed, .UpdateStarGiftAuctionState, .UpdateStarGiftAuctionMyState, .UpdateEmojiGameInfo, .UpdateWalletState, .UpdateWalletTransfer, .UpdateWalletTonConnectEvent:
+        case .DeleteMessages, .DeleteMessagesWithGlobalIds, .NexgramMarkDeletedMessages, .NexgramMarkDeletedGlobalIds, .EditMessage, .UpsertEphemeralReplacement, .DeleteEphemeralMessages, .UpdateMessagePoll, .UpdateMessageReactions, .UpdateMedia, .MergeApiChats, .MergeApiUsers, .MergePeerPresences, .UpdatePeer, .ReadInbox, .ReadOutbox, .ReadGroupFeedInbox, .ResetReadState, .ResetIncomingReadState, .UpdatePeerChatUnreadMark, .ResetMessageTagSummary, .UpdateNotificationSettings, .UpdateGlobalNotificationSettings, .UpdateSecretChat, .AddSecretMessages, .ReadSecretOutbox, .AddPeerInputActivity, .AddPeerLiveTypingDraftUpdate, .AddPeerLiveTypingDraftStop, .UpdateCachedPeerData, .UpdatePinnedItemIds, .UpdatePinnedSavedItemIds, .UpdatePinnedTopic, .UpdatePinnedTopicOrder, .ReadMessageContents, .UpdateMessageImpressionCount, .UpdateMessageForwardsCount, .UpdateInstalledStickerPacks, .UpdateRecentGifs, .UpdateChatInputState, .UpdateCall, .AddCallSignalingData, .UpdateLangPack, .UpdateMinAvailableMessage, .UpdateIsContact, .UpdatePeerChatInclusion, .UpdateTheme, .SyncChatListFilters, .UpdateChatListFilter, .UpdateChatListFilterOrder, .UpdateReadThread, .UpdateMessagesPinned, .UpdateGroupCallParticipants, .UpdateGroupCall, .UpdateGroupCallChainBlocks, .UpdateGroupCallMessage, .UpdateGroupCallOpaqueMessage, .UpdateAutoremoveTimeout, .UpdateAttachMenuBots, .UpdateAudioTranscription, .UpdateConfig, .UpdateExtendedMedia, .ResetForumTopic, .UpdateStory, .UpdateReadStories, .UpdateStoryStealthMode, .UpdateStorySentReaction, .UpdateNewAuthorization, .UpdateNewBotConnection, .UpdateWebBrowserSettings, .UpdateWebBrowserException, .UpdateWallpaper, .UpdateStarsBalance, .UpdateStarsRevenueStatus, .UpdateStarsReactionsDefaultPrivacy, .ReportMessageDelivery, .UpdateMonoForumNoPaidException, .UpdateReadFeed, .UpdateStarGiftAuctionState, .UpdateStarGiftAuctionMyState, .UpdateEmojiGameInfo, .UpdateWalletState, .UpdateWalletTransfer, .UpdateWalletTonConnectEvent:
                 if let currentAddMessages = currentAddMessages, !currentAddMessages.messages.isEmpty {
                     result.append(.AddMessages(currentAddMessages.messages, currentAddMessages.location))
                 }
@@ -4694,6 +4672,10 @@ func replayFinalState(
                 upsertEphemeralReplacement(transaction: transaction, anchorMessageId: anchorMessageId, message: message)
             case let .DeleteEphemeralMessages(peerId, ids):
                 deleteEphemeralMessages(transaction: transaction, peerId: peerId, ids: ids)
+            case let .NexgramMarkDeletedMessages(ids):
+                nexgramMarkRemoteDeleted(transaction: transaction, mediaBox: mediaBox, messageIds: ids)
+            case let .NexgramMarkDeletedGlobalIds(ids):
+                nexgramMarkRemoteDeleted(transaction: transaction, mediaBox: mediaBox, messageIds: transaction.messageIdsForGlobalIds(ids))
             case let .DeleteMessagesWithGlobalIds(ids):
                 var resourceIds: [MediaResourceId] = []
                 transaction.deleteMessagesWithGlobalIds(ids, forEachMedia: { media in

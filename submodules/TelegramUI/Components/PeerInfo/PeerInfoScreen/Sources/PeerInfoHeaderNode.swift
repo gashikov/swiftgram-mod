@@ -231,6 +231,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
     var displayStatusPremiumIntro: (() -> Void)?
     var displayUniqueGiftInfo: ((UIView, String) -> Void)?
     var openUniqueGift: ((UIView, String) -> Void)?
+    var openLocalGift: ((NexgramLocalGift) -> Void)?
     
     var navigateToForum: (() -> Void)?
     
@@ -2515,12 +2516,14 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                     titleCenterX: hasStrip ? titleFrame.midX : nil,
                     sideInsets: sideInsets,
                     bottomHeight: !buttonKeys.isEmpty ? 81.0 : 30.0,
+                    showLocalGifts: self.isMyProfile,
                     action: { [weak self] gift in
                         guard let self, case let .unique(gift) = gift.gift else {
                             return
                         }
                         self.openUniqueGift?(self.view, gift.slug)
-                    }
+                    },
+                    localAction: { [weak self] record in self?.openLocalGift?(record) }
                 )),
                 environment: {},
                 containerSize: CGSize(width: width, height: apparentBackgroundHeight)

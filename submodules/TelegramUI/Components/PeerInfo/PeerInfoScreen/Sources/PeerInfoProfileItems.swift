@@ -188,11 +188,8 @@ func infoItems(
                 label = presentationData.strings.ContactInfo_PhoneLabelMobile
             }
             let showLocalExplanation: () -> Void = {
-                let lang = presentationData.strings.baseLanguageCode.lowercased()
-                let close = (lang == "ru" || lang.hasPrefix("ru-")) ? "Закрыть" : "Close"
-                interaction.getController()?.present(textAlertController(context: context, title: nil, text: formattedPhone, actions: [
-                    TextAlertAction(type: .genericAction, title: close, action: {})
-                ]), in: .window(.root))
+                guard let controller = interaction.getController() else { return }
+                nexgramPresentCollectibleCard(context: context, controller: controller, value: phone, isPhone: true)
             }
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: label, text: formattedPhone, textColor: .accent, action: { node, progress in
                 if localPhone != nil { showLocalExplanation() } else { interaction.openPhone(phone, node, nil, progress) }
@@ -201,6 +198,36 @@ func infoItems(
             }, requestLayout: { animated in
                 interaction.requestLayout(animated)
             }))
+        }
+        if isMyProfile && user.id == context.account.peerId {
+            let accountId = context.account.peerId.toInt64()
+            for (index, localName) in SGSimpleSettings.shared.nexgramLocalUsernames(accountId: accountId).enumerated() {
+                let isRussian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13000 + index, label: isRussian ? "Локальное имя" : "Local username", text: "@" + localName, textColor: .accent, action: { _, _ in
+                    guard let controller = interaction.getController() else { return }
+                    nexgramPresentCollectibleCard(context: context, controller: controller, value: localName, isPhone: false)
+                }, longTapAction: nil, contextAction: nil, requestLayout: { animated in
+                    interaction.requestLayout(animated)
+                }))
+            }
+            if SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: accountId) {
+                let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 13999, text: russian ? "+ Добавить локальное имя" : "+ Add local username", color: .accent, action: {
+                    guard let controller = interaction.getController() else { return }
+                    let alert = UIAlertController(title: russian ? "Локальное имя" : "Local username", message: russian ? "Это не изменит ваш публичный адрес." : "This does not change your public address.", preferredStyle: .alert)
+                    alert.addTextField { $0.placeholder = "@username"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
+                    alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+                    alert.addAction(UIAlertAction(title: russian ? "Добавить" : "Add", style: .default, handler: { [weak alert, weak controller] _ in
+                        let value = alert?.textFields?.first?.text ?? ""
+                        if !SGSimpleSettings.shared.addNexgramLocalUsername(value, accountId: accountId) {
+                            let error = UIAlertController(title: nil, message: russian ? "Неверное имя или достигнут лимит." : "Invalid username or limit reached.", preferredStyle: .alert)
+                            error.addAction(UIAlertAction(title: "OK", style: .default))
+                            controller?.present(error, animated: true)
+                        }
+                    }))
+                    controller.present(alert, animated: true)
+                }))
+            }
         }
         if let mainUsername = user.addressName {
             var additionalUsernames: String?

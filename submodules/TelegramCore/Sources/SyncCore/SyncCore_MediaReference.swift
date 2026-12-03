@@ -79,10 +79,10 @@ public struct MessageReference: PostboxCoding, Hashable, Equatable {
                 author = nil
             }
             // MARK: Swiftgram Mod — Unrestricted Saving: with secret references intact,
-            // view-once and secret-chat media is held memory-only and cannot be saved.
-            // Report it as a regular reference so the decrypted media persists in the
-            // cache and the save/share paths work.
-            self.content = .message(peer: inputPeer, author: author, id: message.id, timestamp: message.timestamp, incoming: message.flags.contains(.Incoming), secret: message.containsSecretMedia && !SGSimpleSettings.shared.ignoreProtectedContent, threadId: message.threadId)
+            // Preserve the stock secret reference for self-destructing images even
+            // when the local ignore-protection preference is enabled. Other media
+            // continues to follow the existing preference.
+            self.content = .message(peer: inputPeer, author: author, id: message.id, timestamp: message.timestamp, incoming: message.flags.contains(.Incoming), secret: message.containsSecretMedia && (message.media.contains(where: { $0 is TelegramMediaImage }) || !SGSimpleSettings.shared.ignoreProtectedContent), threadId: message.threadId)
         } else {
             self.content = .none
         }

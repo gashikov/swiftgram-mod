@@ -150,6 +150,8 @@ private enum SGDisclosureLink: String {
     case contentSettings
     case languageSettings
     case localPhoneNumber
+    case nexgramCollection
+    case nexgramLogo
     case resetLocalProfile
     case localAdvancedFeatures
     case localEmojiStatus
@@ -338,6 +340,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     
     // MARK: Swiftgram Mod
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Header", lang), badge: nil))
+    entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramCollection, text: i18n("Nexgram.Collection.Title", lang)))
+    entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramLogo, text: i18n("Nexgram.Logo.Title", lang)))
     if SGSimpleSettings.shared.newLocalPremiumUI {
         entries.append(.disclosure(id: id.count, section: .mod, link: .localPhoneNumber, text: i18n("Nexgram.LocalPhone.Title", lang)))
         entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalPhone.Notice", lang)))
@@ -387,6 +391,8 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var pushControllerImpl: ((ViewController) -> Void)?
     var presentLocalPhoneInput: (() -> Void)?
+    var presentNexgramCollection: (() -> Void)?
+    var presentNexgramLogo: (() -> Void)?
 //    var getRootControllerImpl: (() -> UIViewController?)?
 //    var getNavigationControllerImpl: (() -> NavigationController?)?
     var askForRestart: (() -> Void)?
@@ -821,6 +827,10 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             case .languageSettings:
                 pushControllerImpl?(context.sharedContext.makeLocalizationListController(context: context))
             // MARK: Swiftgram Mod
+            case .nexgramCollection:
+                presentNexgramCollection?()
+            case .nexgramLogo:
+                presentNexgramLogo?()
             case .localPhoneNumber:
                 guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
                 presentLocalPhoneInput?()
@@ -935,6 +945,32 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
     }
     
     let controller = ItemListController(context: context, state: signal)
+    let updateNexgramHeader: () -> Void = { [weak controller] in
+        guard let controller else { return }
+        let imageView = UIImageView(image: nexgramInternalLogo(size: 25.0))
+        imageView.contentMode = .scaleAspectFit
+        imageView.widthAnchor.constraint(equalToConstant: 25.0).isActive = true
+        imageView.heightAnchor.constraint(equalToConstant: 25.0).isActive = true
+        let title = UILabel()
+        title.text = "Nexgram"
+        title.font = .systemFont(ofSize: 17.0, weight: .semibold)
+        let header = UIStackView(arrangedSubviews: [imageView, title])
+        header.axis = .horizontal
+        header.alignment = .center
+        header.spacing = 7.0
+        controller.navigationItem.titleView = header
+    }
+    controller.afterTransactionCompleted = { updateNexgramHeader() }
+    controller.didAppear = { _ in updateNexgramHeader() }
+    presentNexgramLogo = { [weak controller, weak context] in
+        guard let controller, let context else { return }
+        let russian = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+        controller.present(UINavigationController(rootViewController: NexgramLogoPicker(russian: russian, selected: { updateNexgramHeader() })), animated: true)
+    }
+    presentNexgramCollection = { [weak controller, weak context] in
+        guard let controller, let context else { return }
+        controller.present(UINavigationController(rootViewController: NexgramCollectionController(context: context)), animated: true)
+    }
     presentLocalPhoneInput = { [weak controller, weak context] in
         guard let controller, let context else { return }
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }

@@ -41,6 +41,7 @@ final class GiftsListView: UIView {
     
     private var dataDisposable: Disposable?
     private var localGiftsDisposable: Disposable?
+    private var localSettingsObserver: NSObjectProtocol?
     private let localGiftFetchDisposable = MetaDisposable()
     private var localGifts: [NexgramLocalGift] = []
     private var localGiftItems: [String: ComponentView<Empty>] = [:]
@@ -153,6 +154,11 @@ final class GiftsListView: UIView {
         
         super.init(frame: .zero)
 
+        self.localSettingsObserver = NotificationCenter.default.addObserver(forName: SGSimpleSettings.localPremiumUIChanged, object: nil, queue: .main, using: { [weak self] _ in
+            guard let self else { return }
+            let _ = self.updateScrolling(transition: .immediate)
+            self.onContentUpdated()
+        })
         self.localGiftsTitle.numberOfLines = 2
         self.addSubview(self.localGiftsTitle)
         self.addSubview(self.localGiftsAddButton)
@@ -165,7 +171,7 @@ final class GiftsListView: UIView {
             self.localGiftsDisposable = (nexgramLocalGifts(account: context.account)
             |> deliverOnMainQueue).start(next: { [weak self] gifts in
                 guard let self else { return }
-                self.localGifts = gifts
+                self.localGifts = gifts.filter { $0.visibleInProfile }
                 let _ = self.updateScrolling(transition: .immediate)
                 self.onContentUpdated()
             })
@@ -279,6 +285,7 @@ final class GiftsListView: UIView {
     deinit {
         self.dataDisposable?.dispose()
         self.localGiftsDisposable?.dispose()
+        if let observer = self.localSettingsObserver { NotificationCenter.default.removeObserver(observer) }
         self.localGiftFetchDisposable.dispose()
     }
 
@@ -1145,8 +1152,9 @@ final class GiftsListView: UIView {
             && self.profileGifts.collectionId == nil && !self.isReordering
             && self.profileGifts.currentState.map { $0.filter == .All } == true
         self.localGiftsTitle.isHidden = !showLocal
-        self.localGiftsAddButton.isHidden = !showLocal
-        self.localGiftsCatalogButton.isHidden = !showLocal
+        let showAdd = showLocal && SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: self.context.account.peerId.toInt64())
+        self.localGiftsAddButton.isHidden = !showAdd
+        self.localGiftsCatalogButton.isHidden = !showAdd
         self.localGiftsClearButton.isHidden = !showLocal || self.localGifts.isEmpty
         var validLocalSlugs = Set<String>()
         if showLocal {
@@ -1172,10 +1180,12 @@ final class GiftsListView: UIView {
             self.localGiftsAddButton.frame = CGRect(x: sectionX, y: contentHeight, width: max(0.0, sectionWidth - 92.0), height: 44.0)
             self.localGiftsAddButton.contentHorizontalAlignment = .left
             self.localGiftsClearButton.frame = CGRect(x: sectionX + max(0.0, sectionWidth - 88.0), y: contentHeight, width: min(88.0, sectionWidth), height: 44.0)
-            contentHeight += 44.0
-            self.localGiftsCatalogButton.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 44.0)
-            self.localGiftsCatalogButton.contentHorizontalAlignment = .left
-            contentHeight += 52.0
+            if showAdd || !self.localGifts.isEmpty { contentHeight += 44.0 }
+            if showAdd {
+                self.localGiftsCatalogButton.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 44.0)
+                self.localGiftsCatalogButton.contentHorizontalAlignment = .left
+                contentHeight += 52.0
+            }
             let localWidth = (sectionWidth - optionSpacing * CGFloat(defaultItemsInRow - 1)) / CGFloat(defaultItemsInRow)
             let localSize = CGSize(width: localWidth, height: localWidth)
             for (localIndex, record) in self.localGifts.enumerated() {

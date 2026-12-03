@@ -33,7 +33,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
     /// Keeps the icons off the navigation buttons and out of a side strip (iPhone Duo).
     public let sideInsets: PeerInfoSideInsets
     public let bottomHeight: CGFloat
+    public let showLocalGifts: Bool
     public let action: (ProfileGiftsContext.State.StarGift) -> Void
+    public let localAction: (NexgramLocalGift) -> Void
     
     public init(
         context: AccountContext,
@@ -51,7 +53,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
         titleCenterX: CGFloat?,
         sideInsets: PeerInfoSideInsets,
         bottomHeight: CGFloat,
-        action: @escaping (ProfileGiftsContext.State.StarGift) -> Void
+        showLocalGifts: Bool,
+        action: @escaping (ProfileGiftsContext.State.StarGift) -> Void,
+        localAction: @escaping (NexgramLocalGift) -> Void
     ) {
         self.context = context
         self.peerId = peerId
@@ -68,7 +72,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
         self.titleCenterX = titleCenterX
         self.sideInsets = sideInsets
         self.bottomHeight = bottomHeight
+        self.showLocalGifts = showLocalGifts
         self.action = action
+        self.localAction = localAction
     }
     
     public static func ==(lhs: PeerInfoGiftsCoverComponent, rhs: PeerInfoGiftsCoverComponent) -> Bool {
@@ -78,6 +84,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
         if lhs.peerId != rhs.peerId {
             return false
         }
+        if lhs.showLocalGifts != rhs.showLocalGifts { return false }
         if lhs.hasBackground != rhs.hasBackground {
             return false
         }
@@ -124,6 +131,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
                 
         private var giftsDisposable: Disposable?
         private var gifts: [ProfileGiftsContext.State.StarGift] = []
+        private var localGifts: [String: NexgramLocalGift] = [:]
         private var appliedGiftIds: [Int64] = []
         
         private var iconLayers: [AnyHashable: GiftIconLayer] = [:]
@@ -175,7 +183,11 @@ public final class PeerInfoGiftsCoverComponent: Component {
             let location = gestureRecognizer.location(in: self)
             for (_, iconLayer) in self.iconLayers {
                 if iconLayer.frame.contains(location) {
-                    component.action(iconLayer.gift)
+                    if case let .unique(gift) = iconLayer.gift.gift, let local = self.localGifts[gift.slug] {
+                        component.localAction(local)
+                    } else {
+                        component.action(iconLayer.gift)
+                    }
                     break
                 }
             }
@@ -193,7 +205,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
         func updateAnimations() {
             var index = 0
             for (_, iconLayer) in self.iconLayers {
-                if self.isCurrentlyInHierarchy {
+                if self.isCurrentlyInHierarchy && !UIAccessibility.isReduceMotionEnabled {
                     iconLayer.startAnimations(index: index)
                 }
                 index += 1
@@ -288,8 +300,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
                         }
                         return nil
                     }
-                    |> distinctUntilChanged
-                ).start(next: { [weak self] state, giftStatusId in
+                    |> distinctUntilChanged,
+                    component.showLocalGifts && component.peerId == component.context.account.peerId ? nexgramLocalGifts(account: component.context.account) : .single([])
+                ).start(next: { [weak self] state, giftStatusId, records in
                     guard let self else {
                         return
                     }
@@ -302,7 +315,16 @@ public final class PeerInfoGiftsCoverComponent: Component {
                         }
                         return false
                     }
-                    self.gifts = pinnedGifts
+                    let serverSlugs = Set(pinnedGifts.compactMap { gift -> String? in
+                        if case let .unique(unique) = gift.gift { return unique.slug }
+                        return nil
+                    })
+                    let local = records.filter { $0.pinned && $0.visibleInProfile && !serverSlugs.contains($0.gift.slug) }
+                    self.localGifts = Dictionary(uniqueKeysWithValues: local.map { ($0.gift.slug, $0) })
+                    let displayOnly = local.map { record in
+                        ProfileGiftsContext.State.StarGift(gift: .unique(record.gift), reference: nil, fromPeer: nil, date: 0, text: nil, entities: nil, nameHidden: false, savedToProfile: false, pinnedToTop: true, convertStars: nil, canUpgrade: false, canExportDate: nil, upgradeStars: nil, transferStars: nil, canTransferDate: nil, canResaleDate: nil, collectionIds: nil, prepaidUpgradeHash: nil, upgradeSeparate: false, dropOriginalDetailsStars: nil, number: nil, isRefunded: false, canCraftAt: nil)
+                    }
+                    self.gifts = pinnedGifts + displayOnly
                     
                     if !self.isUpdating {
                         self.state?.updated(transition: .spring(duration: 0.4))
@@ -342,7 +364,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
                         iconLayer.animateScale(from: 0.01, to: 1.0, duration: 0.2)
                     }
                     
-                    iconLayer.startAnimations(index: index)
+                    if !UIAccessibility.isReduceMotionEnabled { iconLayer.startAnimations(index: index) }
                 }
                 iconLayer.glowing = component.hasBackground
                 
