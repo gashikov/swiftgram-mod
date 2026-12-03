@@ -1,6 +1,8 @@
 import UIKit
 import AccountContext
 import ComponentFlow
+import AvatarNode
+import GiftAnimationComponent
 import Display
 import SGSimpleSettings
 import SwiftSignalKit
@@ -23,6 +25,7 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
     private let ownerLabel = UILabel()
+    private let ownerAvatar = AvatarNode(font: avatarPlaceholderFont(size: 16.0))
     private var peerDisposable: Disposable?
 
     init(context: AccountContext, presentationData: PresentationData, record: NexgramLocalGift) {
@@ -36,10 +39,14 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
     }
 
     required init?(coder: NSCoder) { preconditionFailure() }
-    deinit { self.peerDisposable?.dispose() }
+    deinit {
+        self.peerDisposable?.dispose()
+        NotificationCenter.default.removeObserver(self)
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        NotificationCenter.default.addObserver(self, selector: #selector(self.reduceMotionChanged), name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
         self.view.backgroundColor = self.presentationData.theme.list.blocksBackgroundColor
         self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: self.russian ? "Закрыть" : "Close", style: .done, target: self, action: #selector(self.close))
         self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "⋯", style: .plain, target: self, action: #selector(self.moreActions))
@@ -62,45 +69,113 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
             self.stack.bottomAnchor.constraint(equalTo: self.scrollView.contentLayoutGuide.bottomAnchor, constant: -24.0),
             self.giftContainer.heightAnchor.constraint(equalToConstant: 230.0)
         ])
-        let label = UILabel()
-        label.numberOfLines = 0
-        label.textAlignment = .center
-        label.textColor = self.presentationData.theme.list.itemPrimaryTextColor
-        label.font = UIFont.preferredFont(forTextStyle: .body)
-        var lines = [self.russian ? "Только на этом iPhone. Владение не подтверждается." : "Only on this iPhone. This does not indicate ownership."]
+        let titleLabel = UILabel()
+        titleLabel.text = "\(self.record.gift.title) #\(self.record.gift.number)"
+        titleLabel.font = .systemFont(ofSize: 22.0, weight: .semibold)
+        titleLabel.textAlignment = .center
+        titleLabel.numberOfLines = 0
+        titleLabel.textColor = self.presentationData.theme.list.itemPrimaryTextColor
+        self.stack.addArrangedSubview(titleLabel)
+
+        let actionRow = UIStackView(arrangedSubviews: [
+            self.button(self.russian ? "Носить" : "Wear", action: #selector(self.applyAppearance)),
+            self.button(self.russian ? "Передать" : "Transfer", action: #selector(self.cannotTransfer)),
+            self.button(self.russian ? "Продать" : "Sell", action: #selector(self.cannotTransfer))
+        ])
+        actionRow.axis = .horizontal
+        actionRow.distribution = .fillEqually
+        actionRow.spacing = 8.0
+        self.stack.addArrangedSubview(actionRow)
+
+        let table = UIStackView()
+        table.axis = .vertical
+        table.backgroundColor = self.presentationData.theme.list.itemBlocksBackgroundColor
+        table.layer.cornerRadius = 12.0
+        table.clipsToBounds = true
+        self.stack.addArrangedSubview(table)
+
+        let ownerRow = UIStackView()
+        ownerRow.axis = .horizontal
+        ownerRow.alignment = .center
+        ownerRow.spacing = 10.0
+        ownerRow.isLayoutMarginsRelativeArrangement = true
+        ownerRow.layoutMargins = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        self.ownerAvatar.isUserInteractionEnabled = false
+        self.ownerAvatar.view.translatesAutoresizingMaskIntoConstraints = false
+        self.ownerAvatar.view.widthAnchor.constraint(equalToConstant: 40.0).isActive = true
+        self.ownerAvatar.view.heightAnchor.constraint(equalToConstant: 40.0).isActive = true
+        self.ownerAvatar.updateSize(size: CGSize(width: 40.0, height: 40.0))
+        ownerRow.addArrangedSubview(self.ownerAvatar.view)
+        self.ownerLabel.numberOfLines = 0
+        self.ownerLabel.textColor = self.presentationData.theme.list.itemPrimaryTextColor
+        self.ownerLabel.font = .preferredFont(forTextStyle: .body)
+        self.ownerLabel.text = self.russian ? "В моей коллекции" : "In my collection"
+        ownerRow.addArrangedSubview(self.ownerLabel)
+        table.addArrangedSubview(ownerRow)
+        self.peerDisposable = (self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId)) |> deliverOnMainQueue).start(next: { [weak self] peer in
+            guard let self, let peer else { return }
+            let name = peer.displayTitle(strings: self.presentationData.strings, displayOrder: self.presentationData.nameDisplayOrder)
+            self.ownerLabel.text = (self.russian ? "В моей коллекции\n" : "In my collection\n") + name
+            self.ownerAvatar.setPeer(context: self.context, theme: self.presentationData.theme, peer: peer, synchronousLoad: true)
+        })
+        var attributes: [(String, String)] = []
         for attribute in self.record.gift.attributes {
             switch attribute {
-            case let .model(name, _, rarity, _): lines.append((self.russian ? "Модель: " : "Model: ") + name + self.rarityText(rarity))
-            case let .pattern(name, _, rarity): lines.append((self.russian ? "Узор: " : "Pattern: ") + name + self.rarityText(rarity))
-            case let .backdrop(name, _, _, _, _, _, rarity): lines.append((self.russian ? "Фон: " : "Backdrop: ") + name + self.rarityText(rarity))
+            case let .model(name, _, rarity, _): attributes.append((self.russian ? "Модель" : "Model", name + self.rarityText(rarity)))
+            case let .pattern(name, _, rarity): attributes.append((self.russian ? "Узор" : "Pattern", name + self.rarityText(rarity)))
+            case let .backdrop(name, _, _, _, _, _, rarity): attributes.append((self.russian ? "Фон" : "Backdrop", name + self.rarityText(rarity)))
             case .originalInfo: break
             }
         }
-        lines.append((self.russian ? "Выпущено: " : "Issued: ") + "\(self.record.gift.availability.issued) / \(self.record.gift.availability.total)")
-        if let amount = self.record.gift.valueAmount, let currency = self.record.gift.valueCurrency {
-            lines.append((self.russian ? "Оценка: ~" : "Estimated value: ~") + formatCurrencyAmount(amount, currency: currency))
+        attributes.sort { left, right in
+            let order = [self.russian ? "Модель" : "Model", self.russian ? "Узор" : "Pattern", self.russian ? "Фон" : "Backdrop"]
+            return (order.firstIndex(of: left.0) ?? 99) < (order.firstIndex(of: right.0) ?? 99)
         }
-        label.text = lines.joined(separator: "\n")
-        self.stack.addArrangedSubview(label)
-        self.ownerLabel.numberOfLines = 0
-        self.ownerLabel.textAlignment = .center
-        self.ownerLabel.textColor = self.presentationData.theme.list.itemPrimaryTextColor
-        self.ownerLabel.font = .preferredFont(forTextStyle: .body)
-        self.ownerLabel.text = self.russian ? "В моей локальной коллекции" : "In my local collection"
-        self.stack.addArrangedSubview(self.ownerLabel)
-        self.peerDisposable = (self.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId)) |> deliverOnMainQueue).start(next: { [weak self] peer in
-            guard let self, let peer else { return }
-            let name = peer.displayTitle(strings: self.presentationData.strings, displayOrder: self.presentationData.nameDisplayOrder)
-            self.ownerLabel.text = (self.russian ? "В моей коллекции: " : "In my collection: ") + name
-        })
-        self.stack.addArrangedSubview(self.button(self.russian ? "Носить" : "Wear", action: #selector(self.applyAppearance)))
-        self.stack.addArrangedSubview(self.button(self.russian ? "Передать" : "Transfer", action: #selector(self.cannotTransfer)))
-        self.stack.addArrangedSubview(self.button(self.russian ? "Продать" : "Sell", action: #selector(self.cannotTransfer)))
+        attributes.append((self.russian ? "Выпуск" : "Issued", "\(self.record.gift.availability.issued) / \(self.record.gift.availability.total)"))
+        if let amount = self.record.gift.valueAmount, let currency = self.record.gift.valueCurrency {
+            attributes.append((self.russian ? "Оценка" : "Estimated value", "~" + formatCurrencyAmount(amount, currency: currency)))
+        }
+        for (name, value) in attributes { self.addTableRow(table, name: name, value: value) }
+
+        let disclaimer = UILabel()
+        disclaimer.text = self.russian ? "Только на этом iPhone. Реальный владелец не меняется." : "Only on this iPhone. The real owner is unchanged."
+        disclaimer.font = .preferredFont(forTextStyle: .footnote)
+        disclaimer.textColor = self.presentationData.theme.list.itemSecondaryTextColor
+        disclaimer.numberOfLines = 0
+        disclaimer.textAlignment = .center
+        self.stack.addArrangedSubview(disclaimer)
+    }
+
+    private func addTableRow(_ table: UIStackView, name: String, value: String) {
+        let separator = UIView()
+        separator.backgroundColor = self.presentationData.theme.list.itemBlocksSeparatorColor
+        separator.heightAnchor.constraint(equalToConstant: 1.0 / UIScreen.main.scale).isActive = true
+        table.addArrangedSubview(separator)
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.spacing = 12.0
+        row.alignment = .top
+        row.isLayoutMarginsRelativeArrangement = true
+        row.layoutMargins = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        let label = UILabel()
+        label.text = name
+        label.font = .preferredFont(forTextStyle: .subheadline)
+        label.textColor = self.presentationData.theme.list.itemSecondaryTextColor
+        label.widthAnchor.constraint(equalToConstant: 90.0).isActive = true
+        label.numberOfLines = 0
+        let content = UILabel()
+        content.text = value
+        content.font = .preferredFont(forTextStyle: .subheadline)
+        content.textColor = self.presentationData.theme.list.itemPrimaryTextColor
+        content.numberOfLines = 0
+        row.addArrangedSubview(label)
+        row.addArrangedSubview(content)
+        table.addArrangedSubview(row)
     }
 
     private func rarityText(_ rarity: StarGift.UniqueGift.Attribute.Rarity) -> String {
         switch rarity {
-        case let .permille(value): return String(format: " (%.1f%%)", Double(value) / 10.0)
+        case let .permille(value): return value == 0 ? " (<0.1%)" : String(format: " (%.1f%%)", Double(value) / 10.0)
         case .rare: return self.russian ? " (редкая)" : " (rare)"
         case .epic: return self.russian ? " (эпическая)" : " (epic)"
         case .legendary: return self.russian ? " (легендарная)" : " (legendary)"
@@ -135,13 +210,26 @@ private final class NexgramLocalGiftDetailsController: UIViewController {
         return button
     }
 
+    @objc private func reduceMotionChanged() {
+        self.view.setNeedsLayout()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let side = min(220.0, self.giftContainer.bounds.width)
-        let _ = self.giftView.update(transition: .immediate, component: AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: self.presentationData, record: self.record, localBadge: self.russian ? "Локально" : "Local", openLocalDetails: {})), environment: {}, containerSize: CGSize(width: side, height: side))
+        let size = self.giftContainer.bounds.size
+        let component: AnyComponent<Empty>
+        if UIAccessibility.isReduceMotionEnabled {
+            component = AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: self.presentationData, record: self.record, localBadge: self.russian ? "Локально" : "Local", openLocalDetails: {}))
+        } else {
+            // The same model, pattern and backdrop renderer as the real gift screen.
+            component = AnyComponent(GiftCompositionComponent(context: self.context, theme: self.presentationData.theme, subject: .unique(nil, self.record.gift)))
+        }
+        let previousView = self.giftView.view
+        let _ = self.giftView.update(transition: .immediate, component: component, environment: {}, containerSize: size)
+        if previousView !== self.giftView.view { previousView?.removeFromSuperview() }
         if let view = self.giftView.view {
             if view.superview == nil { self.giftContainer.addSubview(view) }
-            view.frame = CGRect(x: (self.giftContainer.bounds.width - side) / 2.0, y: 0.0, width: side, height: side)
+            view.frame = CGRect(origin: .zero, size: size)
         }
     }
 

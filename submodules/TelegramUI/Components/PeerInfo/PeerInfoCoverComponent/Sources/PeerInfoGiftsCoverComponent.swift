@@ -8,6 +8,7 @@ import AnimationCache
 import MultiAnimationRenderer
 import TelegramCore
 import AccountContext
+import UniversalMediaPlayer
 import SwiftSignalKit
 import EmojiTextAttachmentView
 import LokiRng
@@ -130,6 +131,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
         private var state: EmptyComponentState?
                 
         private var giftsDisposable: Disposable?
+        private var playerDisposable: Disposable?
+        private var observedPlayerPeerId: EnginePeer.Id?
+        private var profileMusicIsPlaying = false
         private var gifts: [ProfileGiftsContext.State.StarGift] = []
         private var localGifts: [String: NexgramLocalGift] = [:]
         private var appliedGiftIds: [Int64] = []
@@ -163,7 +167,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
                     return
                 }
                 self.isCurrentlyInHierarchy = false
+                self.updateAnimations()
             }
+            NotificationCenter.default.addObserver(self, selector: #selector(self.reduceMotionChanged), name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
             
             self.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapped(_:))))
         }
@@ -174,6 +180,38 @@ public final class PeerInfoGiftsCoverComponent: Component {
         
         deinit {
             self.giftsDisposable?.dispose()
+            self.playerDisposable?.dispose()
+            NotificationCenter.default.removeObserver(self)
+        }
+
+        @objc private func reduceMotionChanged() {
+            self.updateAnimations()
+        }
+
+        private func observeProfileMusic(_ component: PeerInfoGiftsCoverComponent) {
+            if self.observedPlayerPeerId == component.peerId && self.playerDisposable != nil { return }
+            self.playerDisposable?.dispose()
+            self.observedPlayerPeerId = component.peerId
+            self.profileMusicIsPlaying = false
+            self.updateAnimations()
+            let peerId = component.peerId
+            let accountId = component.context.account.peerId
+            self.playerDisposable = (component.context.sharedContext.mediaManager.globalMediaPlayerState
+            |> deliverOnMainQueue).start(next: { [weak self] value in
+                guard let self else { return }
+                var playing = false
+                if let (account, playerState, type) = value, account.peerId == accountId,
+                   case .music = type, case let .state(state) = playerState,
+                   let playlistId = state.playlistId as? PeerMessagesMediaPlaylistId,
+                   case let .savedMusic(playlistPeerId) = playlistId, playlistPeerId == peerId,
+                   case .playing = state.status.status {
+                    playing = true
+                }
+                if self.profileMusicIsPlaying != playing {
+                    self.profileMusicIsPlaying = playing
+                    self.updateAnimations()
+                }
+            })
         }
         
         @objc private func tapped(_ gestureRecognizer: UITapGestureRecognizer) {
@@ -204,10 +242,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
         
         func updateAnimations() {
             var index = 0
+            let shouldAnimate = self.isCurrentlyInHierarchy && self.profileMusicIsPlaying && !UIAccessibility.isReduceMotionEnabled
             for (_, iconLayer) in self.iconLayers {
-                if self.isCurrentlyInHierarchy && !UIAccessibility.isReduceMotionEnabled {
-                    iconLayer.startAnimations(index: index)
-                }
+                iconLayer.setMusicAnimationActive(shouldAnimate, index: index)
                 index += 1
             }
         }
@@ -246,6 +283,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
             let previousComponent = self.component
             self.component = component
             self.state = state
+            self.observeProfileMusic(component)
             
             let previousCurrentSize = self.currentSize
             self.currentSize = availableSize
@@ -364,7 +402,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
                         iconLayer.animateScale(from: 0.01, to: 1.0, duration: 0.2)
                     }
                     
-                    if !UIAccessibility.isReduceMotionEnabled { iconLayer.startAnimations(index: index) }
+                    iconLayer.setMusicAnimationActive(self.isCurrentlyInHierarchy && self.profileMusicIsPlaying && !UIAccessibility.isReduceMotionEnabled, index: index)
                 }
                 iconLayer.glowing = component.hasBackground
                 
@@ -481,6 +519,11 @@ private final class StarsEffectLayer: SimpleLayer {
     }
     
     private var color: UIColor?
+
+    func setAnimating(_ active: Bool) {
+        self.emitterLayer.birthRate = active ? 1.0 : 0.0
+        self.emitterLayer.speed = active ? 1.0 : 0.0
+    }
         
     func update(color: UIColor, size: CGSize) {
         if self.color != color {
@@ -663,7 +706,19 @@ private class GiftIconLayer: SimpleLayer {
         self.animationLayer.transform = CATransform3DMakeRotation(angle, 0.0, 0.0, 1.0)
     }
     
-    func startAnimations(index: Int) {
+    func setMusicAnimationActive(_ active: Bool, index: Int) {
+        self.animationLayer.isVisibleForAnimations = active
+        self.starsLayer.setAnimating(active)
+        if active {
+            self.startAnimations(index: index)
+        } else {
+            self.removeAnimation(forKey: "hover")
+            self.animationLayer.removeAnimation(forKey: "wiggle")
+            self.shadowLayer.removeAnimation(forKey: "glow")
+        }
+    }
+
+    private func startAnimations(index: Int) {
         let beginTime = Double(index) * 1.5
         
         if self.animation(forKey: "hover") == nil {

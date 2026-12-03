@@ -26,11 +26,13 @@ func _internal_setSecretChatMessageAutoremoveTimeoutInteractively(transaction: T
     }
 }
 
-func _internal_addSecretChatMessageScreenshot(account: Account, peerId: PeerId) -> Signal<Void, NoError> {
+func _internal_addSecretChatMessageScreenshot(account: Account, peerId: PeerId, forceReport: Bool = false) -> Signal<Void, NoError> {
     // MARK: Swiftgram Mod — Unrestricted Saving: take screenshots and screen recordings of
     // secret chats silently. The historyScreenshot service message that would tell the
     // other side is never enqueued.
-    if SGSimpleSettings.shared.ignoreProtectedContent {
+    // View-once images retain stock screenshot reporting regardless of the
+    // unrelated secret-chat preference. Other callers keep their existing behavior.
+    if SGSimpleSettings.shared.ignoreProtectedContent && !forceReport {
         return .single(Void())
     }
     return account.postbox.transaction { transaction -> Void in

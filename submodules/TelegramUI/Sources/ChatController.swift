@@ -909,7 +909,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             let confirmedViewOnce = self.nexgramConfirmedViewOnceMessageId == message.id
             self.nexgramConfirmedViewOnceMessageId = nil
             let warningKey = "nexgram.viewOnceWarning.skip.\(self.context.account.peerId.toInt64())"
-            if !confirmedViewOnce && !SGSimpleSettings.shared.stealthViewOnce
+            let isProtectedPhoto = message.containsSecretMedia && message.media.contains(where: { $0 is TelegramMediaImage })
+            if !confirmedViewOnce && (!SGSimpleSettings.shared.stealthViewOnce || isProtectedPhoto)
                 && !UserDefaults.standard.bool(forKey: warningKey)
                 && EngineMessage(message).effectivelyIncoming(self.context.account.peerId)
                 && (message.containsSecretMedia || message.minAutoremoveOrClearTimeout == viewOnceTimeout) {

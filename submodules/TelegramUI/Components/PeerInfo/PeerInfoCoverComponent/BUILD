@@ -15,6 +15,7 @@ swift_library(
         "//submodules/TelegramCore",
         "//submodules/TelegramPresentationData",
         "//submodules/AccountContext",
+        "//submodules/MediaPlayer:UniversalMediaPlayer",
         "//submodules/ComponentFlow",
         "//submodules/TelegramUI/Components/MultiAnimationRenderer",
         "//submodules/TelegramUI/Components/AnimationCache",

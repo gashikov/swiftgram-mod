@@ -17,6 +17,8 @@ swift_library(
         "//submodules/TelegramCore",
         "//submodules/TelegramPresentationData",
         "//submodules/AccountContext",
+        "//submodules/AvatarNode",
+        "//submodules/TelegramUI/Components/Gifts/GiftAnimationComponent",
         "//submodules/ContextUI",
         "//submodules/PhotoResources",
         "//submodules/RadialStatusNode",

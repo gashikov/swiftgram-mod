@@ -235,8 +235,8 @@ public extension TelegramEngine {
             return _internal_requestEditLiveLocation(postbox: self.account.postbox, network: self.account.network, stateManager: self.account.stateManager, messageId: messageId, stop: stop, coordinate: coordinate, heading: heading, proximityNotificationRadius: proximityNotificationRadius, extendPeriod: extendPeriod)
         }
 
-        public func addSecretChatMessageScreenshot(peerId: PeerId) -> Signal<Never, NoError> {
-            return _internal_addSecretChatMessageScreenshot(account: self.account, peerId: peerId)
+        public func addSecretChatMessageScreenshot(peerId: PeerId, forceReport: Bool = false) -> Signal<Never, NoError> {
+            return _internal_addSecretChatMessageScreenshot(account: self.account, peerId: peerId, forceReport: forceReport)
             |> ignoreValues
         }
 
