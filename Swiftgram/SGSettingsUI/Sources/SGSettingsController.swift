@@ -367,11 +367,6 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
-    if SGSimpleSettings.shared.newLocalPremiumUI {
-        entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalEmojiStatus, text: i18n("Nexgram.LocalAppearance.ResetEmoji", lang)))
-        entries.append(.disclosure(id: id.count, section: .mod, link: .localProfileColor, text: i18n("Nexgram.LocalAppearance.ProfileColor", lang)))
-        entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalAppearance.Notice", lang)))
-    }
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
     let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode && SGSimpleSettings.shared.stealthViewOnce && SGSimpleSettings.shared.ignoreProtectedContent
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
