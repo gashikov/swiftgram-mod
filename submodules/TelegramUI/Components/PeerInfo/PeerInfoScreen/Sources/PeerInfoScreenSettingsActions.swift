@@ -219,12 +219,50 @@ extension PeerInfoScreenNode {
                 return
             }
             if case let .user(user) = self.data?.peer, let phoneNumber = user.phone {
-                let introController = PrivacyIntroController(context: self.context, mode: .changePhoneNumber(phoneNumber), proceedAction: { [weak self] in
-                    if let strongSelf = self, let navigationController = strongSelf.controller?.navigationController as? NavigationController {
-                        navigationController.replaceTopController(ChangePhoneNumberController(context: strongSelf.context), animated: true)
+                let openChangeNumber: () -> Void = { [weak self] in
+                    guard let self else { return }
+                    let intro = PrivacyIntroController(context: self.context, mode: .changePhoneNumber(phoneNumber), proceedAction: { [weak self] in
+                        if let self, let navigationController = self.controller?.navigationController as? NavigationController {
+                            navigationController.replaceTopController(ChangePhoneNumberController(context: self.context), animated: true)
+                        }
+                    })
+                    push(intro)
+                }
+                if SGSimpleSettings.shared.newLocalPremiumUI && user.id == self.context.account.peerId {
+                    let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                    let sheet = UIAlertController(title: russian ? "Номер телефона" : "Phone number", message: nil, preferredStyle: .actionSheet)
+                    sheet.addAction(UIAlertAction(title: russian ? "Изменить номер" : "Change number", style: .default, handler: { _ in openChangeNumber() }))
+                    sheet.addAction(UIAlertAction(title: russian ? "Поставить локальный номер (+888)" : "Set local number (+888)", style: .default, handler: { [weak self, weak controller] _ in
+                        guard let self, let controller else { return }
+                        let accountId = self.context.account.peerId.toInt64()
+                        let alert = UIAlertController(title: "+888", message: russian ? "Отображается только в приложении; номер входа не изменится." : "Displayed only in the app; your login number will not change.", preferredStyle: .alert)
+                        alert.addTextField { field in
+                            field.keyboardType = .phonePad
+                            field.placeholder = "+888"
+                            field.text = SGSimpleSettings.shared.nexLocalPhone(accountId: accountId) ?? "+888"
+                        }
+                        alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+                        alert.addAction(UIAlertAction(title: russian ? "Убрать" : "Remove", style: .destructive, handler: { _ in
+                            SGSimpleSettings.shared.setNexLocalPhone(nil, accountId: accountId)
+                        }))
+                        alert.addAction(UIAlertAction(title: russian ? "Сохранить" : "Save", style: .default, handler: { [weak alert, weak controller] _ in
+                            if !SGSimpleSettings.shared.setNexLocalPhone(alert?.textFields?.first?.text, accountId: accountId) {
+                                let error = UIAlertController(title: nil, message: russian ? "Введите номер +888 и цифры." : "Enter +888 followed by digits.", preferredStyle: .alert)
+                                error.addAction(UIAlertAction(title: "OK", style: .default))
+                                controller?.present(error, animated: true)
+                            }
+                        }))
+                        controller.present(alert, animated: true)
+                    }))
+                    sheet.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+                    if let popover = sheet.popoverPresentationController {
+                        popover.sourceView = controller.view
+                        popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1.0, height: 1.0)
                     }
-                })
-                push(introController)
+                    controller.present(sheet, animated: true)
+                } else {
+                    openChangeNumber()
+                }
             }
         case .username:
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {

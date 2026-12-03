@@ -343,8 +343,6 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramCollection, text: i18n("Nexgram.Collection.Title", lang)))
     entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramLogo, text: i18n("Nexgram.Logo.Title", lang)))
     if SGSimpleSettings.shared.newLocalPremiumUI {
-        entries.append(.disclosure(id: id.count, section: .mod, link: .localPhoneNumber, text: i18n("Nexgram.LocalPhone.Title", lang)))
-        entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalPhone.Notice", lang)))
         entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalProfile, text: i18n("Nexgram.ResetLocalProfile.Title", lang)))
     }
     entries.append(.toggle(id: id.count, section: .mod, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
