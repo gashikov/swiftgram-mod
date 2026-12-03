@@ -1,0 +1,70 @@
+import Foundation
+import Postbox
+import SwiftSignalKit
+import SGSimpleSettings
+public enum StarGift {
+    public struct UniqueGift: Codable, Equatable { public let slug: String; public let title: String; public let number: Int; public init(_ slug: String, _ number: Int) { self.slug = slug; self.title = "Gift"; self.number = number } }
+}
+public struct PeerId { let value: Int64; public func toInt64() -> Int64 { value } }
+public final class Account { public let peerId: PeerId; public let postbox = Postbox(); init(_ id: Int64) { peerId = PeerId(value: id) } }
+enum FetchError: Error { case failure }
+func _internal_getUniqueStarGift(account: Account, slug: String) -> Signal<StarGift.UniqueGift, FetchError> { .complete() }
+
+let account = Account(777)
+let first = NexgramLocalGift(gift: .init("Duck-1", 1), addedAt: 101, pinned: false, visibleInProfile: true)
+let second = NexgramLocalGift(gift: .init("Duck-2", 2), addedAt: 102, pinned: true, visibleInProfile: false)
+account.postbox.tx.entries = [OrderedItemListEntry(contents: CodableEntry(first)), OrderedItemListEntry(contents: CodableEntry(second))]
+func read() -> [NexgramLocalGift] { var result: [NexgramLocalGift] = []; let _ = nexgramLocalGifts(account: account).start(next: { result = $0 }); return result }
+func boolean(_ signal: Signal<Bool, NoError>) -> Bool { var value = false; let _ = signal.start(next: { value = $0 }); return value }
+let migrated = read()
+precondition(migrated == [second, first])
+let encoded = SGSimpleSettings.shared.nexgramLocalGiftsData(accountId: 777)!
+let object = try! JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+let raw = object["records"] as! [[String: Any]]
+precondition(raw.map { ($0["gift"] as! [String: Any])["slug"] as! String } == ["Duck-1", "Duck-2"])
+precondition(read() == migrated && read() == migrated) // repeated starts do not re-import
+precondition(boolean(nexgramSetLocalGiftPinned(account: account, slug: "duck-1", pinned: true)))
+precondition(read().filter { $0.pinned }.count == 2)
+let _ = nexgramRemoveLocalGift(account: account, slug: "duck-1").start()
+precondition(read() == [second] && read() == [second]) // legacy backup never resurrects removed item
+precondition(account.postbox.tx.entries.count == 2)
+SGSimpleSettings.shared.failWrites = true
+precondition(!boolean(nexgramSetLocalGiftPinned(account: account, slug: "Duck-2", pinned: false)))
+precondition(read() == [second])
+SGSimpleSettings.shared.failWrites = false
+let other = Account(778)
+other.postbox.tx.entries = [OrderedItemListEntry(contents: CodableEntry(first))]
+let _ = nexgramLocalGifts(account: other).start()
+precondition(SGSimpleSettings.shared.nexgramLocalGiftsData(accountId: 778) != nil)
+print("Storage logic harness passed: migration order, metadata, idempotence, pin, remove, failed write and account isolation. Postbox/SG settings are mocks.")
+let failedAccount = Account(779)
+failedAccount.postbox.tx.entries = [OrderedItemListEntry(contents: CodableEntry(first))]
+SGSimpleSettings.shared.failWrites = true
+var fallback: [NexgramLocalGift] = []
+let _ = nexgramLocalGifts(account: failedAccount).start(next: { fallback = $0 })
+precondition(fallback == [first] && SGSimpleSettings.shared.nexgramLocalGiftsData(accountId: 779) == nil)
+SGSimpleSettings.shared.failWrites = false
+let _ = nexgramLocalGifts(account: failedAccount).start()
+precondition(SGSimpleSettings.shared.nexgramLocalGiftsData(accountId: 779) != nil)
+let broken = Account(780)
+broken.postbox.tx.entries = [OrderedItemListEntry(contents: CodableEntry(first))]
+SGSimpleSettings.shared.storage[780] = Data("not a valid envelope".utf8)
+var brokenResult: [NexgramLocalGift] = []
+let _ = nexgramLocalGifts(account: broken).start(next: { brokenResult = $0 })
+precondition(brokenResult == [first])
+precondition(SGSimpleSettings.shared.storage[780] == Data("not a valid envelope".utf8))
+precondition(!boolean(nexgramSetLocalGiftPinned(account: broken, slug: "Duck-1", pinned: true)))
+let limited = Account(781)
+limited.postbox.tx.entries = (1...7).map { index in
+    OrderedItemListEntry(contents: CodableEntry(NexgramLocalGift(gift: .init("Duck-\(index)", index), addedAt: Int32(index), pinned: index <= 6)))
+}
+precondition(!boolean(nexgramSetLocalGiftPinned(account: limited, slug: "Duck-7", pinned: true)))
+precondition(boolean(nexgramSetLocalGiftPinned(account: limited, slug: "Duck-1", pinned: false)))
+precondition(boolean(nexgramSetLocalGiftPinned(account: limited, slug: "Duck-7", pinned: true)))
+var updated: NexgramLocalGiftSaveResult?
+let _ = nexgramSaveLocalGift(account: limited, requestedSlug: "DUCK-7", gift: .init("Duck-7", 7)).start(next: { updated = $0 })
+if case .saved? = updated {} else { preconditionFailure("upsert failed") }
+var limitedRecords: [NexgramLocalGift] = []
+let _ = nexgramLocalGifts(account: limited).start(next: { limitedRecords = $0 })
+precondition(limitedRecords.count == 7 && limitedRecords.first?.gift.slug == "Duck-7" && limitedRecords.first?.addedAt == 7 && limitedRecords.first?.pinned == true)
+print("Additional harness checks passed: failed migration, corrupt envelope, pin limit and upsert metadata.")

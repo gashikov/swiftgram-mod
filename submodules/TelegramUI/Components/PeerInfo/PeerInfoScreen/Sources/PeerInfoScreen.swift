@@ -7,6 +7,8 @@ import CountrySelectionUI
 //
 import Foundation
 import UIKit
+import Photos
+import CoreImage
 import Display
 import AsyncDisplayKit
 import TelegramCore
@@ -4884,7 +4886,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             showError(russian ? "Откройте профиль перед экспортом." : "Open your profile before exporting.")
             return
         }
-        let confirm = UIAlertController(title: russian ? "Поделиться карточкой?" : "Share profile card?", message: russian ? "Изображение будет содержать видимые данные профиля и ссылку на него." : "The image will contain visible profile details and a link to your profile.", preferredStyle: .alert)
+        let confirm = UIAlertController(title: russian ? "Сохранить карточку?" : "Save profile card?", message: russian ? "Изображение будет содержать видимые данные профиля и ссылку на него." : "The image will contain visible profile details and a link to your profile.", preferredStyle: .alert)
         confirm.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
         confirm.addAction(UIAlertAction(title: russian ? "Продолжить" : "Continue", style: .default, handler: { [weak self, weak controller] _ in
             guard let self, let controller, self.isMyProfile, self.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
@@ -4917,12 +4919,26 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                     let textSize = (name as NSString).size(withAttributes: attributes)
                     (name as NSString).draw(at: CGPoint(x: max(8.0, (width - textSize.width) / 2.0), y: scaledHeaderHeight + 199.0), withAttributes: attributes)
                 }
-                let activity = UIActivityViewController(activityItems: [image], applicationActivities: nil)
-                if let popover = activity.popoverPresentationController {
-                    popover.sourceView = controller.view
-                    popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1.0, height: 1.0)
+                func showSaveResult(_ success: Bool) {
+                    let text = success ? (russian ? "PNG сохранён в Фото." : "PNG saved to Photos.") : (russian ? "Не удалось сохранить сканируемую карточку в Фото." : "Could not save a scannable card to Photos.")
+                    let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    controller.present(alert, animated: true)
                 }
-                controller.present(activity, animated: true)
+                guard let png = image.pngData(), let ciImage = CIImage(data: png),
+                      let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]),
+                      detector.features(in: ciImage).compactMap({ ($0 as? CIQRCodeFeature)?.messageString }).contains("https://t.me/" + username) else {
+                    showSaveResult(false)
+                    return
+                }
+                DeviceAccess.authorizeAccess(to: .mediaLibrary(.save), presentationData: self.presentationData, present: { c, a in
+                    self.context.sharedContext.presentGlobalController(c, a)
+                }, openSettings: self.context.sharedContext.applicationBindings.openSettings, { authorized in
+                    guard authorized else { DispatchQueue.main.async { showSaveResult(false) }; return }
+                    PHPhotoLibrary.shared().performChanges({
+                        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png, options: nil)
+                    }, completionHandler: { success, _ in DispatchQueue.main.async { showSaveResult(success) } })
+                })
             })
         }))
         controller.present(confirm, animated: true)

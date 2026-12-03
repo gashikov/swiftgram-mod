@@ -40,18 +40,31 @@ assert "Preview does not confirm ownership." in native
 gifts = read("submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramLocalGifts.swift")
 assert "nexgramLocalPinnedGiftsLimit = 6" in gifts
 assert "guard pinnedCount < nexgramLocalPinnedGiftsLimit" in gifts
+assert "nexgramReadLocalGiftStore" in gifts and "getOrderedListItems" in gifts
+assert "getOrderedListItemIds" in gifts and "SGSimpleSettings.shared.setNexgramLocalGiftsData" in gifts
+assert "transaction.removeOrderedItemListItem" not in gifts
+native_gift = read("submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewScreen.swift")
+assert "case localGift(StarGift.UniqueGift)" in native_gift
+assert "subject: .localGift(record.gift)" in native_gift
+assert "if self.isLocalPreview { return }" in native_gift
+cover = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoCoverComponent/Sources/PeerInfoGiftsCoverComponent.swift")
+assert "CADisplayLink" in cover and "self.orbitElapsed += " in cover
+assert "self.orbitLastTimestamp = nil" in cover and "layer.setMusicPulse(pulse)" in cover
 qr = read("submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift")
 assert "self.avatarPeerDisposable?.dispose()" in qr
 assert "decodeTinyThumbnail(data: data)" in qr
-assert "let pngData = image.pngData()" in qr
-assert "try pngData.write(to: tempFileUrl, options: .atomic)" in qr
-assert "Could not prepare the image." in qr
+assert "let png = image.pngData()" in qr
+assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in qr
+assert "CIDetectorTypeQRCode" in qr and "decoded.contains(expected)" in qr
+assert "for record in self.previewGifts.filter({ $0.pinned })" in qr
+assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
 assert "!peerInfoIsCopyProtected(data: data" in export
 assert 'qrCode(string: "https://t.me/" + username' in export
 assert "let username = peer.addressName" in export
-assert "UIActivityViewController(activityItems: [image]" in export
+assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in export
+assert 'contains("https://t.me/" + username)' in export
 
 icons = read("submodules/TelegramUI/Sources/AppDelegate.swift")
 assert 'PresentationAppIcon(name: "SGDucky", imageName: "SGDucky", isDefault: true)' in icons

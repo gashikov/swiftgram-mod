@@ -679,6 +679,31 @@ public class SGSimpleSettings {
         return "nexgram.localAppearance.\(accountId).\(field)"
     }
 
+    /// Opaque local collection envelope. Callers serialize updates per account.
+    public static let nexgramLocalGiftsChanged = Notification.Name("SGNexgramLocalGiftsChanged")
+
+    public func nexgramLocalGiftsData(accountId: Int64) -> Data? {
+        return UserDefaults.standard.data(forKey: localAppearanceKey("localGiftsV1", accountId: accountId))
+    }
+
+    /// A single encoded envelope contains both records and the migration marker.
+    /// Do not delete the old Postbox data: it remains a recovery backup.
+    public func setNexgramLocalGiftsData(_ data: Data, accountId: Int64) -> Bool {
+        let defaults = UserDefaults.standard
+        let key = localAppearanceKey("localGiftsV1", accountId: accountId)
+        let oldValue = defaults.data(forKey: key)
+        defaults.set(data, forKey: key)
+        guard defaults.synchronize(), defaults.data(forKey: key) == data else {
+            if let oldValue { defaults.set(oldValue, forKey: key) } else { defaults.removeObject(forKey: key) }
+            _ = defaults.synchronize()
+            return false
+        }
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: SGSimpleSettings.nexgramLocalGiftsChanged, object: NSNumber(value: accountId))
+        }
+        return true
+    }
+
     public func localEmojiStatus(accountId: Int64) -> Int64? {
         let value = UserDefaults.standard.object(forKey: localAppearanceKey("emoji", accountId: accountId)) as? NSNumber
         return value?.int64Value

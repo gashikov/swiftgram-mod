@@ -4,6 +4,7 @@ import UIKit
 import Display
 import AsyncDisplayKit
 import TelegramCore
+import SGSimpleSettings
 import SwiftSignalKit
 import AccountContext
 import TelegramPresentationData
@@ -408,6 +409,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         
         private let context: AccountContext
         private(set) var subject: GiftViewScreen.Subject
+        var isLocalPreview: Bool { return self.subject.isLocalPreview }
         var justUpgraded = false
         var revealedAttributes = Set<StarGift.UniqueGift.Attribute.AttributeType>()
         var revealedNumberDigits: Int = 0
@@ -652,6 +654,12 @@ private final class GiftViewSheetContent: CombinedComponent {
                     peerIdsSignal = .single(peerIds)
                 }
                                 
+                let cachedGifts: Signal<[StarGift]?, NoError>
+                if subject.isLocalPreview {
+                    cachedGifts = .single(nil)
+                } else {
+                    cachedGifts = .single(nil) |> then(context.engine.payments.cachedStarGifts())
+                }
                 self.disposable = combineLatest(queue: Queue.mainQueue(),
                     peerIdsSignal
                     |> distinctUntilChanged
@@ -662,7 +670,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                             }
                         ))
                     },
-                    .single(nil) |> then(context.engine.payments.cachedStarGifts())
+                    cachedGifts
                 ).startStrict(next: { [weak self] peers, starGifts in
                     if let strongSelf = self {
                         var peersMap: [EnginePeer.Id: EnginePeer] = [:]
@@ -690,8 +698,9 @@ private final class GiftViewSheetContent: CombinedComponent {
                 })
             }
 
-            if case let .unique(gift) = subject.arguments?.gift, gift.resellForTonOnly {
-                
+            if subject.isLocalPreview {
+                // Local previews never request payment options.
+            } else if case let .unique(gift) = subject.arguments?.gift, gift.resellForTonOnly {
             } else {
                 self.starsTopUpOptionsDisposable = (context.engine.payments.starsTopUpOptions()
                 |> deliverOnMainQueue).start(next: { [weak self] options in
@@ -970,6 +979,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func isMyWalletGift(_ gift: StarGift.UniqueGift) -> Bool {
+            if self.isLocalPreview { return false }
             guard case let .address(address) = gift.owner, let walletAddress = self.context.walletContext?.stateValue.walletAddress else {
                 return false
             }
@@ -1011,6 +1021,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
 
         func deleteGift() {
+            if self.isLocalPreview { return }
             guard let controller = self.getController() as? GiftViewScreen, let arguments = self.subject.arguments, let reference = arguments.reference else {
                 return
             }
@@ -1062,6 +1073,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
 
         func updateSavedToProfile(_ added: Bool) {
+            if self.isLocalPreview { return }
             guard let controller = self.getController() as? GiftViewScreen, let arguments = self.subject.arguments else {
                 return
             }
@@ -1157,6 +1169,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func convertToStars() {
+            if self.isLocalPreview { return }
             guard let controller = self.getController() as? GiftViewScreen, let starsContext = context.starsContext, let arguments = self.subject.arguments, let reference = arguments.reference, let fromPeerName = arguments.fromPeerCompactName, let convertStars = arguments.convertStars, let navigationController = controller.navigationController as? NavigationController else {
                 return
             }
@@ -1274,6 +1287,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func openDropOriginalDetails() {
+            if self.isLocalPreview { return }
             guard let controller = self.getController(), let gift = self.subject.arguments?.gift, case let .unique(uniqueGift) = gift, let price = self.subject.arguments?.dropOriginalDetailsStars else {
                 return
             }
@@ -1294,6 +1308,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func commitDropOriginalDetails() {
+            if self.isLocalPreview { return }
             guard let arguments = self.subject.arguments, let controller = self.getController() as? GiftViewScreen, let gift = self.subject.arguments?.gift, case let .unique(uniqueGift) = gift, let starsContext = self.context.starsContext, let starsState = starsContext.currentState, let reference = arguments.reference, let price = self.subject.arguments?.dropOriginalDetailsStars else {
                 return
             }
@@ -1445,6 +1460,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         
         private var isOpeningValue = false
         func openValue() {
+            if self.isLocalPreview { return }
             guard let controller = self.getController(), let gift = self.subject.arguments?.gift, case let .unique(uniqueGift) = gift, !self.isOpeningValue else {
                 return
             }
@@ -1481,6 +1497,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func sendGift(peerId: EnginePeer.Id) {
+            if self.isLocalPreview { return }
             guard let controller = self.getController() else {
                 return
             }
@@ -1501,6 +1518,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func shareGift() {
+            if self.isLocalPreview { return }
             guard let arguments = self.subject.arguments, case let .unique(gift) = arguments.gift, let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -1586,6 +1604,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
 
         func setAsGiftTheme() {
+            if self.isLocalPreview { return }
             guard let arguments = self.subject.arguments, let controller = self.getController() as? GiftViewScreen, let navigationController = controller.navigationController as? NavigationController, case let .unique(gift) = arguments.gift else {
                 return
             }
@@ -1706,6 +1725,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func craftGift() {
+            if self.isLocalPreview { return }
             guard let arguments = self.subject.arguments, let controller = self.getController() as? GiftViewScreen, case let .unique(gift) = arguments.gift else {
                 return
             }
@@ -1753,6 +1773,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func depositGift(_ gift: StarGift.UniqueGift) {
+            if self.isLocalPreview { return }
             guard let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -1777,6 +1798,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func transferGift() {
+            if self.isLocalPreview { return }
             if let arguments = self.subject.arguments, case let .unique(gift) = arguments.gift, self.isMyWalletGift(gift) {
                 self.depositGift(gift)
                 return
@@ -1851,6 +1873,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func resellGift(update: Bool = false) {
+            if self.isLocalPreview { return }
             guard let arguments = self.subject.arguments, case let .unique(gift) = arguments.gift, let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -2076,6 +2099,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         
         
         func openUpgradeVariants(attribute: StarGift.UniqueGift.Attribute? = nil) {
+            if self.isLocalPreview { return }
             guard let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -2131,6 +2155,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func openMore() {
+            if self.isLocalPreview { return }
             guard let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -2324,11 +2349,13 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func requestWearPreview() {
+            if self.isLocalPreview { return }
             self.inWearPreview = true
             self.updated(transition: .spring(duration: 0.4))
         }
         
         func commitWear(_ uniqueGift: StarGift.UniqueGift) {
+            if self.isLocalPreview { return }
             self.pendingWear = true
             self.pendingTakeOff = false
             self.inWearPreview = false
@@ -2344,6 +2371,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func commitTakeOff() {
+            if self.isLocalPreview { return }
             self.pendingTakeOff = true
             self.pendingWear = false
             self.updated(transition: .spring(duration: 0.4))
@@ -2356,6 +2384,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         private func fetchUpgradeForm() {
+            if self.isLocalPreview { return }
             guard let reference = self.subject.arguments?.reference else {
                 return
             }
@@ -2422,6 +2451,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func requestUpgradePreview() {
+            if self.isLocalPreview { return }
             if let _ = self.upgradePreview {
                 self.context.starsContext?.load(force: false)
                 
@@ -2449,6 +2479,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func commitBuy(acceptedPrice: CurrencyAmount? = nil, skipConfirmation: Bool = false) {
+            if self.isLocalPreview { return }
             guard case let .unique(uniqueGift) = self.subject.arguments?.gift, let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -2593,6 +2624,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func commitUpgrade() {
+            if self.isLocalPreview { return }
             let duration = Double.random(in: 0.85 ..< 2.25)
             let firstFraction = Double.random(in: 0.2 ..< 0.4)
             let secondFraction = Double.random(in: 0.2 ..< 0.4)
@@ -2846,6 +2878,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func openUpgradePricePreview() {
+            if self.isLocalPreview { return }
             guard let controller = self.getController(), let upgradePreview = self.upgradePreview else {
                 return
             }
@@ -2854,6 +2887,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
                 
         func commitPrepaidUpgrade() {
+            if self.isLocalPreview { return }
             guard let arguments = self.subject.arguments, let controller = self.getController() as? GiftViewScreen, let peerId = arguments.peerId, let prepaidUpgradeHash = arguments.prepaidUpgradeHash, let starsContext = self.context.starsContext, let starsState = starsContext.currentState else {
                 return
             }
@@ -2992,6 +3026,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func openGiftBuyOffer() {
+            if self.isLocalPreview { return }
             guard let gift = self.subject.arguments?.gift, case let .unique(uniqueGift) = gift, case let .peerId(ownerPeerId) = uniqueGift.owner, let controller = self.getController() else {
                 return
             }
@@ -3040,6 +3075,7 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func commitGiftBuyOffer(peer: EnginePeer, price: CurrencyAmount, duration: Int32, allowPaidStars: Int64?) {
+            if self.isLocalPreview { return }
             guard let gift = self.subject.arguments?.gift, case let .unique(uniqueGift) = gift, let starsContext = self.context.starsContext, let starsState = starsContext.currentState else {
                 return
             }
@@ -3287,8 +3323,8 @@ private final class GiftViewSheetContent: CombinedComponent {
                     limitTotal = nil
                     convertStars = nil
                     uniqueGift = gift
-                    isMyWalletGift = state.isMyWalletGift(gift)
-                    if let hostPeerId = gift.hostPeerId {
+                    isMyWalletGift = !state.isLocalPreview && state.isMyWalletGift(gift)
+                    if !state.isLocalPreview, let hostPeerId = gift.hostPeerId {
                         if hostPeerId == component.context.account.peerId {
                             isMyHostedUniqueGift = true
                         } else if let reference = arguments.reference, case let .peer(peerId, _) = reference, peerId.namespace == Namespaces.Peer.CloudChannel, hostPeerId == peerId {
@@ -3310,7 +3346,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 nameHidden = arguments.nameHidden
                 canGiftUpgrade = arguments.prepaidUpgradeHash != nil
                 
-                if case let .peerId(peerId) = uniqueGift?.owner, peerId == component.context.account.peerId {
+                if !state.isLocalPreview, case let .peerId(peerId) = uniqueGift?.owner, peerId == component.context.account.peerId {
                     isMyOwnedUniqueGift = true
                 }
                 
@@ -3601,7 +3637,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             
             var resellAmount: CurrencyAmount?
             var selling = false
-            if let uniqueGift {
+            if let uniqueGift, !state.isLocalPreview {
                 if uniqueGift.resellForTonOnly {
                     resellAmount = uniqueGift.resellAmounts?.first(where: { $0.currency == .ton })
                 } else {
@@ -5656,7 +5692,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                         action: { [weak state] in
                             if let state {
                                 customAction.action()
-                                state.dismiss(animated: true)
+                                if !state.isLocalPreview { state.dismiss(animated: true) }
                             }
                         })
             } else if state.canSkip {
@@ -6192,7 +6228,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             ))
             
             var rightControlItems: [GlassControlGroupComponent.Item] = []
-            if uniqueGift != nil && !showWearPreview && !isDismantled {
+            if uniqueGift != nil && !showWearPreview && !isDismantled && !state.isLocalPreview {
                 if let _ = component.subject.arguments?.canCraftDate {
                     rightControlItems.append(GlassControlGroupComponent.Item(
                         id: AnyHashable("craft"),
@@ -6807,10 +6843,17 @@ public class GiftViewScreen: ViewControllerComponentContainer {
     public enum Subject: Equatable {
         case message(EngineMessage)
         case uniqueGift(StarGift.UniqueGift, EnginePeer.Id?)
+        /// A local preview, not an assertion of Telegram ownership.
+        case localGift(StarGift.UniqueGift)
         case profileGift(EnginePeer.Id, ProfileGiftsContext.State.StarGift)
         case soldOutGift(StarGift.Gift)
         case upgradePreview(StarGift.Gift, [StarGift.UniqueGift.Attribute], String)
         case wearPreview(StarGift, [StarGift.UniqueGift.Attribute]?)
+
+        var isLocalPreview: Bool {
+            if case .localGift = self { return true }
+            return false
+        }
 
         var messageGiftSenderPeerId: EnginePeer.Id? {
             guard case let .message(message) = self else {
@@ -6915,6 +6958,8 @@ public class GiftViewScreen: ViewControllerComponentContainer {
                 }
             case let .uniqueGift(gift, _):
                 return (nil, nil, nil, nil, nil, nil, false, .unique(gift), 0, nil, nil, nil, false, false, nil, false, false, false, false, nil, nil, gift.resellAmounts, nil, nil, nil, nil, nil, false, nil, nil, gift.number, nil)
+            case let .localGift(gift):
+                return (nil, nil, nil, nil, nil, nil, false, .unique(gift), 0, nil, nil, nil, false, false, nil, false, false, false, false, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, gift.number, nil)
             case let .profileGift(peerId, gift):
                 var messageId: EngineMessage.Id?
                 if case let .message(messageIdValue) = gift.reference {
@@ -7154,7 +7199,7 @@ public class GiftViewScreen: ViewControllerComponentContainer {
         
         self.view.disablesInteractiveModalDismiss = true
                 
-        if let arguments = self.subject.arguments, let resellAmounts = self.subject.arguments?.resellAmounts, !resellAmounts.isEmpty {
+        if !self.subject.isLocalPreview, let arguments = self.subject.arguments, let resellAmounts = self.subject.arguments?.resellAmounts, !resellAmounts.isEmpty {
             if case let .unique(uniqueGift) = arguments.gift, case .peerId(self.context.account.peerId) = uniqueGift.owner {
             } else {
                 self.showBalance = true
@@ -7677,4 +7722,76 @@ private extension StarGiftReference {
             return "s_\(slug)"
         }
     }
+}
+
+/// Native sheet for a stored viewing record. None of these actions mutate ownership.
+public func nexgramLocalGiftViewScreen(context: AccountContext, record: NexgramLocalGift) -> GiftViewScreen {
+    let russian = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+    weak var weakScreen: GiftViewScreen?
+    let action = GiftViewScreen.CustomAction(title: russian ? "Локальные действия" : "Local actions", action: {
+        guard let screen = weakScreen, SGSimpleSettings.shared.newLocalPremiumUI else { return }
+        func showError(_ text: String) {
+            let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            screen.present(alert, animated: true)
+        }
+        let menu = UIAlertController(title: record.gift.title + " #\(record.gift.number)", message: russian ? "Локальный предпросмотр не подтверждает владение." : "A local preview does not establish ownership.", preferredStyle: .actionSheet)
+        menu.addAction(UIAlertAction(title: record.pinned ? (russian ? "Открепить" : "Unpin") : (russian ? "Закрепить" : "Pin"), style: .default, handler: { [weak screen] _ in
+            let _ = (nexgramSetLocalGiftPinned(account: context.account, slug: record.gift.slug, pinned: !record.pinned) |> deliverOnMainQueue).startStandalone(next: { [weak screen] success in
+                if success { screen?.dismissAnimated() }
+                else { showError(russian ? "Не удалось закрепить подарок: лимит шесть." : "Could not pin: the limit is six gifts.") }
+            })
+        }))
+        menu.addAction(UIAlertAction(title: record.visibleInProfile ? (russian ? "Скрыть из профиля" : "Hide from profile") : (russian ? "Показать в профиле" : "Show in profile"), style: .default, handler: { [weak screen] _ in
+            let _ = (nexgramSetLocalGiftVisible(account: context.account, slug: record.gift.slug, visible: !record.visibleInProfile) |> deliverOnMainQueue).startStandalone(next: { [weak screen] success in
+                if success { screen?.dismissAnimated() }
+                else { showError(russian ? "Не удалось изменить видимость." : "Could not change visibility.") }
+            })
+        }))
+        menu.addAction(UIAlertAction(title: russian ? "Надеть локально" : "Wear locally", style: .default, handler: { [weak screen] _ in
+            var model: TelegramMediaFile?
+            var pattern: TelegramMediaFile?
+            var colors: (Int32, Int32, Int32, Int32)?
+            for attribute in record.gift.attributes {
+                switch attribute {
+                case let .model(_, file, _, _): model = file
+                case let .pattern(_, file, _): pattern = file
+                case let .backdrop(_, _, inner, outer, patternColor, textColor, _): colors = (inner, outer, patternColor, textColor)
+                case .originalInfo: break
+                }
+            }
+            guard let model, let pattern, let colors else {
+                showError(russian ? "Атрибуты оформления недоступны." : "Appearance attributes are unavailable.")
+                return
+            }
+            let gift = record.gift
+            let status = PeerEmojiStatus(content: .starGift(id: gift.id, fileId: model.fileId.id, title: gift.title, slug: gift.slug, patternFileId: pattern.fileId.id, innerColor: colors.0, outerColor: colors.1, patternColor: colors.2, textColor: colors.3), expirationDate: nil)
+            guard let encoded = try? JSONEncoder().encode(status) else {
+                showError(russian ? "Не удалось сохранить оформление." : "Could not save appearance.")
+                return
+            }
+            SGSimpleSettings.shared.setLocalGiftStatusData(encoded, accountId: context.account.peerId.toInt64())
+            screen?.dismissAnimated()
+        }))
+        menu.addAction(UIAlertAction(title: russian ? "Удалить из локальной коллекции" : "Remove from local collection", style: .destructive, handler: { [weak screen] _ in
+            let accountId = context.account.peerId.toInt64()
+            if let data = SGSimpleSettings.shared.localGiftStatusData(accountId: accountId),
+               let status = try? JSONDecoder().decode(PeerEmojiStatus.self, from: data),
+               case let .starGift(_, _, _, slug, _, _, _, _, _) = status.content,
+               slug.lowercased() == record.gift.slug.lowercased() {
+                SGSimpleSettings.shared.setLocalGiftStatusData(nil, accountId: accountId)
+            }
+            let _ = nexgramRemoveLocalGift(account: context.account, slug: record.gift.slug).startStandalone()
+            screen?.dismissAnimated()
+        }))
+        menu.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+        if let popover = menu.popoverPresentationController {
+            popover.sourceView = screen.view
+            popover.sourceRect = CGRect(x: screen.view.bounds.midX, y: screen.view.bounds.midY, width: 1.0, height: 1.0)
+        }
+        screen.present(menu, animated: true)
+    })
+    let screen = GiftViewScreen(context: context, subject: .localGift(record.gift), customAction: action)
+    weakScreen = screen
+    return screen
 }

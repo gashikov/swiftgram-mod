@@ -1,6 +1,7 @@
 import Foundation
 import Postbox
 import SwiftSignalKit
+import SGSimpleSettings
 
 // These are local viewing records, never Telegram ownership or SavedStarGift IDs.
 // This namespace is separate from the existing deleted-messages list (1000).
@@ -74,35 +75,59 @@ public enum NexgramLocalGiftSaveResult {
     case encodingFailed
 }
 
-private func nexgramLocalGiftKey(_ slug: String) -> MemoryBuffer {
-    return MemoryBuffer(data: Data(slug.lowercased().utf8))
+// Transactions serialize migration and every update per account. The versioned
+// settings envelope is authoritative after the first successful write; legacy
+// Postbox entries are deliberately retained as a recovery backup.
+private struct NexgramLocalGiftStore: Codable {
+    let version: Int
+    var records: [NexgramLocalGift]
 }
 
-/// Saves an already fetched gift only if it exactly corresponds to the request.
-/// Upsert is atomic within the account's Postbox, with no automatic eviction.
-/// This performs no request and no server-side ownership, transfer or status action.
+private func nexgramWriteLocalGiftStore(accountId: Int64, records: [NexgramLocalGift]) -> Bool {
+    let store = NexgramLocalGiftStore(version: 1, records: records)
+    guard let data = try? JSONEncoder().encode(store),
+          let verified = try? JSONDecoder().decode(NexgramLocalGiftStore.self, from: data),
+          verified.version == 1, verified.records == records else { return false }
+    return SGSimpleSettings.shared.setNexgramLocalGiftsData(data, accountId: accountId)
+}
+
+private func nexgramReadLocalGiftStore(transaction: Transaction, accountId: Int64) -> [NexgramLocalGift]? {
+    if let data = SGSimpleSettings.shared.nexgramLocalGiftsData(accountId: accountId) {
+        guard let store = try? JSONDecoder().decode(NexgramLocalGiftStore.self, from: data), store.version == 1 else { return nil }
+        var seen = Set<String>()
+        for record in store.records {
+            guard let slug = nexgramLocalGiftSlug(from: record.gift.slug), seen.insert(slug.lowercased()).inserted else { return nil }
+        }
+        return store.records
+    }
+    let entries = transaction.getOrderedListItems(collectionId: nexgramLocalGiftsCollectionId)
+    guard entries.count == transaction.getOrderedListItemIds(collectionId: nexgramLocalGiftsCollectionId).count else { return nil }
+    var records: [NexgramLocalGift] = []
+    var slugs = Set<String>()
+    for entry in entries {
+        // A malformed record is never silently skipped or overwritten.
+        guard let record = entry.contents.get(NexgramLocalGift.self),
+              let slug = nexgramLocalGiftSlug(from: record.gift.slug),
+              slugs.insert(slug.lowercased()).inserted else { return nil }
+        records.append(record)
+    }
+    guard nexgramWriteLocalGiftStore(accountId: accountId, records: records) else { return nil }
+    return records
+}
+
+/// Saves the exact requested instance without invoking a server mutation.
 public func nexgramSaveLocalGift(account: Account, requestedSlug: String, gift: StarGift.UniqueGift) -> Signal<NexgramLocalGiftSaveResult, NoError> {
     guard let requested = nexgramLocalGiftSlug(from: requestedSlug),
           let actual = nexgramLocalGiftSlug(from: gift.slug),
-          requested.lowercased() == actual.lowercased() else {
-        return .single(.invalidOrMismatchedSlug)
-    }
-    let key = nexgramLocalGiftKey(actual)
+          requested.lowercased() == actual.lowercased() else { return .single(.invalidOrMismatchedSlug) }
     return account.postbox.transaction { transaction -> NexgramLocalGiftSaveResult in
-        let existing = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key)
-        if existing == nil && transaction.getOrderedListItemIds(collectionId: nexgramLocalGiftsCollectionId).count >= nexgramLocalGiftsLimit {
-            return .collectionFull
-        }
-        let previous = existing?.contents.get(NexgramLocalGift.self)
-        let entry = NexgramLocalGift(
-            gift: gift,
-            addedAt: previous?.addedAt ?? Int32(clamping: Int(Date().timeIntervalSince1970)),
-            pinned: previous?.pinned ?? false,
-            visibleInProfile: previous?.visibleInProfile ?? true
-        )
-        guard let contents = CodableEntry(entry) else { return .encodingFailed }
-        transaction.addOrMoveToFirstPositionOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, item: OrderedItemListEntry(id: key, contents: contents), removeTailIfCountExceeds: nil)
-        return .saved
+        let accountId = account.peerId.toInt64()
+        guard var records = nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId) else { return .encodingFailed }
+        let index = records.firstIndex(where: { $0.gift.slug.lowercased() == actual.lowercased() })
+        guard index != nil || records.count < nexgramLocalGiftsLimit else { return .collectionFull }
+        let previous = index.map { records.remove(at: $0) }
+        records.insert(NexgramLocalGift(gift: gift, addedAt: previous?.addedAt ?? Int32(clamping: Int(Date().timeIntervalSince1970)), pinned: previous?.pinned ?? false, visibleInProfile: previous?.visibleInProfile ?? true), at: 0)
+        return nexgramWriteLocalGiftStore(accountId: accountId, records: records) ? .saved : .encodingFailed
     }
 }
 
@@ -125,67 +150,73 @@ public func nexgramFetchAndSaveLocalGift(account: Account, input: String) -> Sig
 }
 
 public func nexgramLocalGifts(account: Account) -> Signal<[NexgramLocalGift], NoError> {
-    let key: PostboxViewKey = .orderedItemList(id: nexgramLocalGiftsCollectionId)
-    return account.postbox.combinedView(keys: [key])
-    |> map { views -> [NexgramLocalGift] in
-        guard let view = views.views[key] as? OrderedItemListView else { return [] }
-        let items = view.items.compactMap { $0.contents.get(NexgramLocalGift.self) }
-        // Stable order within each group follows the existing Postbox order.
-        return items.filter { $0.pinned } + items.filter { !$0.pinned }
-    }
-    |> distinctUntilChanged
+    return Signal { subscriber in
+        let disposable = MetaDisposable()
+        let accountId = account.peerId.toInt64()
+        let refresh: () -> Void = {
+            disposable.set((account.postbox.transaction { transaction -> [NexgramLocalGift] in
+                if let records = nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId) {
+                    return records.filter { $0.pinned } + records.filter { !$0.pinned }
+                }
+                // Migration failure leaves the old records readable, never deleted.
+                let old = transaction.getOrderedListItems(collectionId: nexgramLocalGiftsCollectionId).compactMap { $0.contents.get(NexgramLocalGift.self) }
+                return old.filter { $0.pinned } + old.filter { !$0.pinned }
+            }).start(next: { records in subscriber.putNext(records) }))
+        }
+        let observer = NotificationCenter.default.addObserver(forName: SGSimpleSettings.nexgramLocalGiftsChanged, object: nil, queue: nil) { notification in
+            if (notification.object as? NSNumber)?.int64Value == accountId { refresh() }
+        }
+        refresh()
+        return ActionDisposable {
+            NotificationCenter.default.removeObserver(observer)
+            disposable.dispose()
+        }
+    } |> distinctUntilChanged
 }
 
-/// Changes only the local display order. Never calls Telegram pin APIs.
-/// Returns false if the record is absent, malformed, or could not be encoded.
+/// All changes are serialized with migration through this account's Postbox.
 public func nexgramSetLocalGiftPinned(account: Account, slug: String, pinned: Bool) -> Signal<Bool, NoError> {
     guard let valid = nexgramLocalGiftSlug(from: slug) else { return .single(false) }
-    let key = nexgramLocalGiftKey(valid)
     return account.postbox.transaction { transaction -> Bool in
-        guard let entry = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key),
-              let previous = entry.contents.get(NexgramLocalGift.self) else {
-            return false
-        }
+        let accountId = account.peerId.toInt64()
+        guard var records = nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId),
+              let index = records.firstIndex(where: { $0.gift.slug.lowercased() == valid.lowercased() }) else { return false }
+        let previous = records[index]
         if pinned && !previous.pinned {
-            let pinnedCount = transaction.getOrderedListItemIds(collectionId: nexgramLocalGiftsCollectionId).reduce(into: 0) { count, itemId in
-                if let record = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: itemId)?.contents.get(NexgramLocalGift.self), record.pinned {
-                    count += 1
-                }
-            }
+            let pinnedCount = records.filter { $0.pinned }.count
             guard pinnedCount < nexgramLocalPinnedGiftsLimit else { return false }
         }
-        guard let contents = CodableEntry(NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: pinned, visibleInProfile: previous.visibleInProfile)) else { return false }
-        transaction.updateOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key, item: contents)
-        return true
+        records[index] = NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: pinned, visibleInProfile: previous.visibleInProfile)
+        return nexgramWriteLocalGiftStore(accountId: accountId, records: records)
     }
 }
 
-/// Changes local profile visibility without touching server ownership or pin state.
 public func nexgramSetLocalGiftVisible(account: Account, slug: String, visible: Bool) -> Signal<Bool, NoError> {
     guard let valid = nexgramLocalGiftSlug(from: slug) else { return .single(false) }
-    let key = nexgramLocalGiftKey(valid)
     return account.postbox.transaction { transaction -> Bool in
-        guard let entry = transaction.getOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key),
-              let previous = entry.contents.get(NexgramLocalGift.self),
-              let contents = CodableEntry(NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: previous.pinned, visibleInProfile: visible)) else { return false }
-        transaction.updateOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: key, item: contents)
-        return true
+        let accountId = account.peerId.toInt64()
+        guard var records = nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId),
+              let index = records.firstIndex(where: { $0.gift.slug.lowercased() == valid.lowercased() }) else { return false }
+        let previous = records[index]
+        records[index] = NexgramLocalGift(gift: previous.gift, addedAt: previous.addedAt, pinned: previous.pinned, visibleInProfile: visible)
+        return nexgramWriteLocalGiftStore(accountId: accountId, records: records)
     }
 }
 
-/// Removes only this local viewing record; does not delete any Telegram gift.
 public func nexgramRemoveLocalGift(account: Account, slug: String) -> Signal<Never, NoError> {
     guard let valid = nexgramLocalGiftSlug(from: slug) else { return .complete() }
     return account.postbox.transaction { transaction -> Void in
-        transaction.removeOrderedItemListItem(collectionId: nexgramLocalGiftsCollectionId, itemId: nexgramLocalGiftKey(valid))
-    }
-    |> ignoreValues
+        let accountId = account.peerId.toInt64()
+        guard var records = nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId) else { return }
+        records.removeAll(where: { $0.gift.slug.lowercased() == valid.lowercased() })
+        let _ = nexgramWriteLocalGiftStore(accountId: accountId, records: records)
+    } |> ignoreValues
 }
 
-/// Clears only local gift records of this account, not server gifts or cached media.
 public func nexgramClearLocalGifts(account: Account) -> Signal<Never, NoError> {
     return account.postbox.transaction { transaction -> Void in
-        transaction.replaceOrderedItemListItems(collectionId: nexgramLocalGiftsCollectionId, items: [])
-    }
-    |> ignoreValues
+        let accountId = account.peerId.toInt64()
+        guard nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId) != nil else { return }
+        let _ = nexgramWriteLocalGiftStore(accountId: accountId, records: [])
+    } |> ignoreValues
 }

@@ -42,6 +42,10 @@ import BundleIconComponent
 import ShareController
 import SGSimpleSettings
 import TinyThumbnail
+import GiftViewScreen
+import Photos
+import CoreImage
+import DeviceAccess
 
 private func closeButtonImage(theme: PresentationTheme) -> UIImage? {
     return generateImage(CGSize(width: 30.0, height: 30.0), contextGenerator: { size, context in
@@ -823,8 +827,12 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
         self.fileName = controller.subject.fileName
         self.scanButtonTitle = presentationData.strings.PeerInfo_QRCode_Scan
         switch controller.subject {
-        case .peer:
-            self.doneButtonTitle = presentationData.strings.InviteLink_QRCode_Share
+        case let .peer(peer, threadId, _):
+            if peer.id == context.account.peerId && (threadId == nil || threadId == 0) && SGSimpleSettings.shared.newLocalPremiumUI {
+                self.doneButtonTitle = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Сохранить PNG" : "Save PNG"
+            } else {
+                self.doneButtonTitle = presentationData.strings.InviteLink_QRCode_Share
+            }
         case .messages:
             self.doneButtonTitle = presentationData.strings.Share_ShareMessage
         }
@@ -897,6 +905,9 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
         if let qrContentNode = self.contentNode as? QrContentNode {
             qrContentNode.managePreviewGifts = { [weak self] in
                 self?.managePreviewGifts()
+            }
+            qrContentNode.openPreviewGift = { [weak self] record in
+                self?.openPreviewGift(record)
             }
         }
         
@@ -1247,18 +1258,12 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
         guard let controller = self.controller, let content = self.contentNode as? QrContentNode,
               content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
         let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-        let gifts = Array(content.previewGifts.filter { $0.visibleInProfile }.prefix(40))
-        let sheet = UIAlertController(title: russian ? "Подарки в профиле" : "Profile gifts", message: gifts.isEmpty ? (russian ? "Сначала добавьте подарок в коллекцию." : "Add a gift to the collection first.") : (russian ? "Выберите подарок, чтобы закрепить или открепить его." : "Choose a gift to pin or unpin it."), preferredStyle: .actionSheet)
+        let gifts = content.previewGifts
+        let sheet = UIAlertController(title: russian ? "Подарки в профиле" : "Profile gifts", message: gifts.isEmpty ? (russian ? "Сначала добавьте подарок в коллекцию." : "Add a gift to the collection first.") : (russian ? "Выберите подарок." : "Choose a gift."), preferredStyle: .actionSheet)
         for record in gifts {
             let title = (record.pinned ? "✓ " : "") + record.gift.title + " #\(record.gift.number)"
             sheet.addAction(UIAlertAction(title: title, style: .default, handler: { [weak self] _ in
-                guard let self, SGSimpleSettings.shared.newLocalPremiumUI else { return }
-                let _ = (nexgramSetLocalGiftPinned(account: self.context.account, slug: record.gift.slug, pinned: !record.pinned) |> deliverOnMainQueue).startStandalone(next: { [weak self] success in
-                    guard let self, !success, let controller = self.controller else { return }
-                    let alert = UIAlertController(title: nil, message: russian ? "Не удалось изменить закрепление. Можно закрепить не более шести подарков." : "Could not change the pin. You can pin up to six gifts.", preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: "OK", style: .default))
-                    controller.present(alert, animated: true)
-                })
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.openPreviewGift(record) }
             }))
         }
         sheet.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
@@ -1267,6 +1272,12 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
             popover.sourceRect = content.giftButtonFrame
         }
         controller.present(sheet, animated: true)
+    }
+
+    private func openPreviewGift(_ record: NexgramLocalGift) {
+        guard let controller = self.controller, let content = self.contentNode as? QrContentNode,
+              content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
+        controller.present(nexgramLocalGiftViewScreen(context: self.context, record: record), in: .window(.root))
     }
 
     private func doneButtonPressed() {
@@ -1299,42 +1310,50 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
             }
         } else {
             self.contentNode.generateImage { [weak self] image in
-                guard let strongSelf = self else { return }
-                func reportImageFailure() {
-                    strongSelf.doneButton.view?.isUserInteractionEnabled = true
-                    let russian = strongSelf.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                    let alert = UIAlertController(title: nil, message: russian ? "Не удалось подготовить изображение." : "Could not prepare the image.", preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: "OK", style: .default))
-                    strongSelf.controller?.present(alert, animated: true)
-                }
-                // Preserve QR modules without JPEG artifacts; never share a missing file.
-                guard let image = image, let pngData = image.pngData() else {
-                    reportImageFailure()
-                    return
-                }
-                let tempFileUrl = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString + ".png")
-                do {
-                    try pngData.write(to: tempFileUrl, options: .atomic)
-                } catch {
-                    reportImageFailure()
-                    return
-                }
-                let activityController = UIActivityViewController(activityItems: [tempFileUrl], applicationActivities: [ShareToInstagramActivity(context: strongSelf.context)])
-                activityController.completionWithItemsHandler = { [weak self] _, finished, _, _ in
-                    try? FileManager.default.removeItem(at: tempFileUrl)
-                    if let strongSelf = self {
-                        if finished {
-                            strongSelf.completion?(strongSelf.selectedEmoticon)
-                        } else {
-                            strongSelf.doneButton.view?.isUserInteractionEnabled = true
-                        }
+                guard let self else { return }
+                guard let content = self.contentNode as? QrContentNode, content.isLocalProfilePreview, SGSimpleSettings.shared.newLocalPremiumUI else {
+                    guard let image, let pngData = image.pngData() else { self.doneButton.view?.isUserInteractionEnabled = true; return }
+                    let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString + ".png")
+                    do { try pngData.write(to: url, options: .atomic) } catch { self.doneButton.view?.isUserInteractionEnabled = true; return }
+                    let activity = UIActivityViewController(activityItems: [url], applicationActivities: [ShareToInstagramActivity(context: self.context)])
+                    activity.completionWithItemsHandler = { [weak self] _, finished, _, _ in
+                        try? FileManager.default.removeItem(at: url)
+                        guard let self else { return }
+                        if finished { self.completion?(self.selectedEmoticon) }
+                        else { self.doneButton.view?.isUserInteractionEnabled = true }
                     }
+                    if let window = self.view.window {
+                        activity.popoverPresentationController?.sourceView = window
+                        activity.popoverPresentationController?.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.height - 1.0, width: 1.0, height: 1.0)
+                    }
+                    self.context.sharedContext.applicationBindings.presentNativeController(activity)
+                    return
                 }
-                if let window = strongSelf.view.window {
-                    activityController.popoverPresentationController?.sourceView = window
-                    activityController.popoverPresentationController?.sourceRect = CGRect(origin: CGPoint(x: window.bounds.width / 2.0, y: window.bounds.size.height - 1.0), size: CGSize(width: 1.0, height: 1.0))
+                let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                func finish(_ success: Bool) {
+                    self.doneButton.view?.isUserInteractionEnabled = true
+                    let text = success ? (russian ? "PNG сохранён в Фото." : "PNG saved to Photos.") : (russian ? "Не удалось сохранить сканируемый QR-код в Фото." : "Could not save a scannable QR code to Photos.")
+                    let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    self.controller?.present(alert, animated: true)
                 }
-                strongSelf.context.sharedContext.applicationBindings.presentNativeController(activityController)
+                guard let image, let png = image.pngData(), let ciImage = CIImage(data: png),
+                      let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]) else {
+                    finish(false)
+                    return
+                }
+                let decoded = detector.features(in: ciImage).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+                guard let expected = content.publicProfileLink, decoded.contains(expected) else { finish(false); return }
+                DeviceAccess.authorizeAccess(to: .mediaLibrary(.save), presentationData: self.presentationData, present: { c, a in
+                    self.context.sharedContext.presentGlobalController(c, a)
+                }, openSettings: self.context.sharedContext.applicationBindings.openSettings, { authorized in
+                    guard authorized else { DispatchQueue.main.async { finish(false) }; return }
+                    PHPhotoLibrary.shared().performChanges({
+                        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png, options: nil)
+                    }, completionHandler: { success, _ in
+                        DispatchQueue.main.async { finish(success) }
+                    })
+                })
             }
         }
     }
@@ -1732,6 +1751,15 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     private var previewSettingsObserver: NSObjectProtocol?
     fileprivate var previewGifts: [NexgramLocalGift] = []
     fileprivate var managePreviewGifts: (() -> Void)?
+    fileprivate var openPreviewGift: ((NexgramLocalGift) -> Void)?
+    private var shownPreviewGifts: [NexgramLocalGift] = []
+    fileprivate var isLocalProfilePreview: Bool {
+        return self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
+    }
+    fileprivate var publicProfileLink: String? {
+        guard let name = self.peer.addressName, !name.isEmpty else { return nil }
+        return "https://t.me/" + name
+    }
     fileprivate var peerId: EnginePeer.Id { return self.peer.id }
     fileprivate var giftButtonFrame: CGRect { return self.previewGiftButton.frame }
     private var previewGiftViews: [UIView] = []
@@ -1984,17 +2012,27 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         self.managePreviewGifts?()
     }
 
+    @objc private func previewGiftTapped(_ recognizer: UITapGestureRecognizer) {
+        guard !self.isStatic, let index = recognizer.view?.tag, self.shownPreviewGifts.indices.contains(index),
+              SGSimpleSettings.shared.newLocalPremiumUI, self.peer.id == self.context.account.peerId else { return }
+        self.openPreviewGift?(self.shownPreviewGifts[index])
+    }
+
     // Use only thumbnails embedded in the stored record; no media fetch is started here.
     private func updatePreviewGiftViews() {
         for view in self.previewGiftViews { view.removeFromSuperview() }
         self.previewGiftViews.removeAll()
+        self.shownPreviewGifts.removeAll()
         let enabled = SGSimpleSettings.shared.newLocalPremiumUI && self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
         self.previewGiftButton.isHidden = !enabled || self.isStatic
         guard enabled else { return }
-        for record in self.previewGifts.filter({ $0.pinned && $0.visibleInProfile }).prefix(6) {
+        for record in self.previewGifts.filter({ $0.pinned }) {
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
-            imageView.isUserInteractionEnabled = false
+            imageView.isUserInteractionEnabled = !self.isStatic
+            imageView.tag = self.shownPreviewGifts.count
+            self.shownPreviewGifts.append(record)
+            if !self.isStatic { imageView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.previewGiftTapped(_:)))) }
             imageView.accessibilityLabel = record.gift.title + " #\(record.gift.number)"
             for attribute in record.gift.attributes {
                 if case let .model(_, file, _, _) = attribute, let data = file.immediateThumbnailData, let decoded = decodeTinyThumbnail(data: data), let image = UIImage(data: decoded) {

@@ -18,6 +18,8 @@ swift_library(
         "//submodules/AccountContext",
         "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
         "//submodules/TinyThumbnail",
+        "//submodules/DeviceAccess",
+        "//submodules/TelegramUI/Components/Gifts/GiftViewScreen",
         "//submodules/ComponentFlow",
         "//submodules/Components/ComponentDisplayAdapters",
         "//submodules/TelegramPresentationData",

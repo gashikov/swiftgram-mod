@@ -16,6 +16,12 @@ import TextFormat
 import HierarchyTrackingLayer
 import PeerInfoPaneNode
 
+private final class NexgramOrbitDisplayLinkTarget: NSObject {
+    private let callback: (CADisplayLink) -> Void
+    init(_ callback: @escaping (CADisplayLink) -> Void) { self.callback = callback }
+    @objc func tick(_ link: CADisplayLink) { self.callback(link) }
+}
+
 public final class PeerInfoGiftsCoverComponent: Component {
     public let context: AccountContext
     public let peerId: EnginePeer.Id
@@ -140,6 +146,10 @@ public final class PeerInfoGiftsCoverComponent: Component {
         
         private var iconLayers: [AnyHashable: GiftIconLayer] = [:]
         private var iconPositions: [PositionGenerator.Position] = []
+        private var orbitBasePositions: [AnyHashable: PositionGenerator.Position] = [:]
+        private var orbitDisplayLink: CADisplayLink?
+        private var orbitElapsed: CFTimeInterval = 0.0
+        private var orbitLastTimestamp: CFTimeInterval?
         private let seed = UInt(Date().timeIntervalSince1970)
         
         private let trackingLayer = HierarchyTrackingLayer()
@@ -181,6 +191,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
         deinit {
             self.giftsDisposable?.dispose()
             self.playerDisposable?.dispose()
+            self.orbitDisplayLink?.invalidate()
             NotificationCenter.default.removeObserver(self)
         }
 
@@ -241,14 +252,46 @@ public final class PeerInfoGiftsCoverComponent: Component {
         }
         
         func updateAnimations() {
-            var index = 0
-            let shouldAnimate = self.isCurrentlyInHierarchy && self.profileMusicIsPlaying && !UIAccessibility.isReduceMotionEnabled
+            let active = self.isCurrentlyInHierarchy && self.profileMusicIsPlaying && !UIAccessibility.isReduceMotionEnabled
             for (_, iconLayer) in self.iconLayers {
-                iconLayer.setMusicAnimationActive(shouldAnimate, index: index)
-                index += 1
+                iconLayer.setMusicAnimationActive(active)
+            }
+            if active && self.orbitDisplayLink == nil {
+                self.orbitLastTimestamp = nil
+                let target = NexgramOrbitDisplayLinkTarget { [weak self] link in self?.orbitTick(link) }
+                let link = CADisplayLink(target: target, selector: #selector(NexgramOrbitDisplayLinkTarget.tick(_:)))
+                link.add(to: .main, forMode: .common)
+                self.orbitDisplayLink = link
+            } else if !active {
+                self.orbitDisplayLink?.invalidate()
+                self.orbitDisplayLink = nil
+                self.orbitLastTimestamp = nil
             }
         }
-        
+
+        private func orbitTick(_ link: CADisplayLink) {
+            if let previous = self.orbitLastTimestamp {
+                self.orbitElapsed += max(0.0, min(link.timestamp - previous, 0.1))
+            }
+            self.orbitLastTimestamp = link.timestamp
+            self.applyOrbitFrames()
+        }
+
+        private func applyOrbitFrames() {
+            guard let component = self.component else { return }
+            let angle = CGFloat(self.orbitElapsed * (2.0 * Double.pi / 18.0))
+            let pulse = CGFloat(1.0 + 0.09 * sin(self.orbitElapsed * 2.0 * Double.pi / 1.2))
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for (id, layer) in self.iconLayers {
+                guard let base = self.orbitBasePositions[id] else { continue }
+                let position = PositionGenerator.Position(distance: base.distance, angle: base.angle + angle, scale: base.scale)
+                layer.position = getAbsolutePosition(position: position, centerPoint: component.avatarCenter)
+                layer.setMusicPulse(pulse)
+            }
+            CATransaction.commit()
+        }
+
         private var scheduledAnimateIn = false
         public func willAnimateIn() {
             self.scheduledAnimateIn = true
@@ -290,6 +333,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
                 self.gifts = []
                 self.localGifts = [:]
                 self.iconPositions = []
+                self.orbitBasePositions = [:]
+                self.orbitElapsed = 0.0
+                self.orbitLastTimestamp = nil
             }
             
             let previousCurrentSize = self.currentSize
@@ -448,7 +494,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
                         iconLayer.animateScale(from: 0.01, to: 1.0, duration: 0.2)
                     }
                     
-                    iconLayer.setMusicAnimationActive(self.isCurrentlyInHierarchy && self.profileMusicIsPlaying && !UIAccessibility.isReduceMotionEnabled, index: index)
+                    iconLayer.setMusicAnimationActive(self.isCurrentlyInHierarchy && self.profileMusicIsPlaying && !UIAccessibility.isReduceMotionEnabled)
                 }
                 iconLayer.glowing = component.hasBackground
                 
@@ -469,6 +515,7 @@ public final class PeerInfoGiftsCoverComponent: Component {
                 let effectivePosition = interpolatePosition(from: iconPosition, to: centerPosition, t: itemScaleFraction)
                 let effectiveAngle = toAngle * itemScaleFraction
                 
+                self.orbitBasePositions[id] = effectivePosition
                 let absolutePosition = getAbsolutePosition(position: effectivePosition, centerPoint: component.avatarCenter)
                                 
                 iconTransition.setBounds(layer: iconLayer, bounds: CGRect(origin: .zero, size: iconSize))
@@ -495,7 +542,9 @@ public final class PeerInfoGiftsCoverComponent: Component {
             }
             for id in removeIds {
                 self.iconLayers.removeValue(forKey: id)
+                self.orbitBasePositions.removeValue(forKey: id)
             }
+            self.applyOrbitFrames()
             return availableSize
         }
     }
@@ -748,73 +797,25 @@ private class GiftIconLayer: SimpleLayer {
         self.animationLayer.position = CGPoint(x: self.bounds.width / 2.0, y: self.bounds.height / 2.0)
     }
     
+    private var baseRotation: CGFloat = 0.0
+    private var musicPulse: CGFloat = 1.0
+
     func updateRotation(_ angle: CGFloat, transition: ComponentTransition) {
-        self.animationLayer.transform = CATransform3DMakeRotation(angle, 0.0, 0.0, 1.0)
-    }
-    
-    func setMusicAnimationActive(_ active: Bool, index: Int) {
-        self.animationLayer.isVisibleForAnimations = active
-        self.starsLayer.setAnimating(active)
-        if active {
-            self.startAnimations(index: index)
-        } else {
-            self.removeAnimation(forKey: "hover")
-            self.animationLayer.removeAnimation(forKey: "wiggle")
-            self.shadowLayer.removeAnimation(forKey: "glow")
-        }
+        self.baseRotation = angle
+        self.setMusicPulse(self.musicPulse)
     }
 
-    private func startAnimations(index: Int) {
-        let beginTime = Double(index) * 1.5
-        
-        if self.animation(forKey: "hover") == nil {
-            let upDistance = CGFloat.random(in: 1.0 ..< 2.0)
-            let downDistance = CGFloat.random(in: 1.0 ..< 2.0)
-            let hoverDuration = TimeInterval.random(in: 3.5 ..< 4.5)
-            
-            let hoverAnimation = CABasicAnimation(keyPath: "transform.translation.y")
-            hoverAnimation.duration = hoverDuration
-            hoverAnimation.fromValue = -upDistance
-            hoverAnimation.toValue = downDistance
-            hoverAnimation.autoreverses = true
-            hoverAnimation.repeatCount = .infinity
-            hoverAnimation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            hoverAnimation.beginTime = beginTime
-            hoverAnimation.isAdditive = true
-            self.add(hoverAnimation, forKey: "hover")
-        }
-        
-        if self.animationLayer.animation(forKey: "wiggle") == nil {
-            let fromRotationAngle = CGFloat.random(in: 0.025 ..< 0.05)
-            let toRotationAngle = CGFloat.random(in: 0.025 ..< 0.05)
-            let wiggleDuration = TimeInterval.random(in: 2.0 ..< 3.0)
-            
-            let wiggleAnimation = CABasicAnimation(keyPath: "transform.rotation.z")
-            wiggleAnimation.duration = wiggleDuration
-            wiggleAnimation.fromValue = -fromRotationAngle
-            wiggleAnimation.toValue = toRotationAngle
-            wiggleAnimation.autoreverses = true
-            wiggleAnimation.repeatCount = .infinity
-            wiggleAnimation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            wiggleAnimation.beginTime = beginTime
-            wiggleAnimation.isAdditive = true
-            self.animationLayer.add(wiggleAnimation, forKey: "wiggle")
-        }
-        
-        if self.shadowLayer.animation(forKey: "glow") == nil {
-            let glowDuration = TimeInterval.random(in: 2.0 ..< 3.0)
-            
-            let glowAnimation = CABasicAnimation(keyPath: "transform.scale")
-            glowAnimation.duration = glowDuration
-            glowAnimation.fromValue = 1.0
-            glowAnimation.toValue = 1.2
-            glowAnimation.autoreverses = true
-            glowAnimation.repeatCount = .infinity
-            glowAnimation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            glowAnimation.beginTime = beginTime
-            self.shadowLayer.add(glowAnimation, forKey: "glow")
-        }
+    func setMusicPulse(_ value: CGFloat) {
+        self.musicPulse = value
+        self.animationLayer.transform = CATransform3DScale(CATransform3DMakeRotation(self.baseRotation, 0.0, 0.0, 1.0), value, value, 1.0)
+        self.shadowLayer.transform = CATransform3DMakeScale(value, value, 1.0)
     }
+
+    func setMusicAnimationActive(_ active: Bool) {
+        self.animationLayer.isVisibleForAnimations = active
+        self.starsLayer.setAnimating(active)
+    }
+
 }
 
 private struct PositionGenerator {
