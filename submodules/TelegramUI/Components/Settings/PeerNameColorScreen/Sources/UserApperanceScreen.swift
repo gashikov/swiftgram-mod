@@ -510,6 +510,7 @@ final class UserAppearanceScreenComponent: Component {
         }
         
         private func commitBuy(acceptedPrice: CurrencyAmount? = nil, skipConfirmation: Bool = false) {
+            guard !self.nexgramLocalMode else { return }
             guard let component = self.component, let environment = self.environment, let controller = environment.controller() else {
                 return
             }
@@ -1175,25 +1176,27 @@ final class UserAppearanceScreenComponent: Component {
                     self.isReady.set(true)
                 })
                 
-                let starGiftsContext = ProfileGiftsContext(account: component.context.account, peerId: component.context.account.peerId, collectionId: nil, filter: .peerColor, limit: 30)
-                self.starGiftsContext = starGiftsContext
-                self.starGiftsDisposable = (starGiftsContext.state
-                |> deliverOnMainQueue).start(next: { [weak self] state in
-                    guard let self else {
-                        return
-                    }
-                    var uniqueGifts: [StarGift.UniqueGift] = []
-                    for gift in state.gifts {
-                        if case let .unique(uniqueGift) = gift.gift {
-                            uniqueGifts.append(uniqueGift)
+                if !self.nexgramLocalMode {
+                    let starGiftsContext = ProfileGiftsContext(account: component.context.account, peerId: component.context.account.peerId, collectionId: nil, filter: .peerColor, limit: 30)
+                    self.starGiftsContext = starGiftsContext
+                    self.starGiftsDisposable = (starGiftsContext.state
+                    |> deliverOnMainQueue).start(next: { [weak self] state in
+                        guard let self else {
+                            return
                         }
-                    }
-                    self.starGifts = uniqueGifts
-                    
-                    if !self.isUpdating {
-                        self.state?.updated()
-                    }
-                })
+                        var uniqueGifts: [StarGift.UniqueGift] = []
+                        for gift in state.gifts {
+                            if case let .unique(uniqueGift) = gift.gift {
+                                uniqueGifts.append(uniqueGift)
+                            }
+                        }
+                        self.starGifts = uniqueGifts
+                        
+                        if !self.isUpdating {
+                            self.state?.updated()
+                        }
+                    })
+                }
             }
             
             guard let contentsData = self.contentsData, var peer = contentsData.peer, let resolvedState = self.resolveState() else {
@@ -1217,7 +1220,10 @@ final class UserAppearanceScreenComponent: Component {
                 }
                 if let presentationTheme {
                     let resolvedWallpaper: Signal<TelegramWallpaper?, NoError>
-                    if case let .file(file) = presentationTheme.chat.defaultWallpaper, file.id == 0 {
+                    if self.nexgramLocalMode, case let .file(file) = presentationTheme.chat.defaultWallpaper, file.id == 0 {
+                        // Do not resolve an uncached wallpaper over the network for a preview.
+                        resolvedWallpaper = .single(nil)
+                    } else if case let .file(file) = presentationTheme.chat.defaultWallpaper, file.id == 0 {
                         resolvedWallpaper = cachedWallpaper(engine: component.context.engine, network: component.context.account.network, slug: file.slug, settings: file.settings)
                         |> map { wallpaper -> TelegramWallpaper? in
                             return wallpaper?.wallpaper
