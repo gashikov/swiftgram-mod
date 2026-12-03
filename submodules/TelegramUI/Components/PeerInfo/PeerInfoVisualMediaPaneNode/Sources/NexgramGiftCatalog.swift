@@ -207,7 +207,7 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
         alert.addAction(UIAlertAction(title: self.russian ? "Добавить" : "Add", style: .default, handler: { [weak self] _ in
             guard let self else { return }
             self.isFetching = true
-            self.fetchDisposable.set((nexgramFetchAndSaveLocalGift(account: self.context.account, input: gift.slug)
+            self.fetchDisposable.set((nexgramSaveLocalGift(account: self.context.account, requestedSlug: gift.slug, gift: gift)
             |> deliverOnMainQueue).start(next: { [weak self] result in
                 guard let self else { return }
                 self.isFetching = false
