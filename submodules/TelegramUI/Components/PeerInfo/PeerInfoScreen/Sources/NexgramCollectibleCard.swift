@@ -1,7 +1,6 @@
 import Foundation
 import AccountContext
 import Display
-import SwiftSignalKit
 import TelegramCore
 import SGSimpleSettings
 import CollectibleItemInfoScreen
@@ -17,9 +16,6 @@ func nexgramPresentCollectibleCard(context: AccountContext, controller: ViewCont
         guard settings.nexgramLocalUsernames(accountId: accountId).contains(where: { $0.lowercased() == value.lowercased() }) else { return }
     }
     let metadata = settings.nexgramCollectiblePreviewMetadata(value: value, isPhone: isPhone, accountId: accountId)
-    let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)) |> deliverOnMainQueue).startStandalone(next: { [weak controller] peer in
-        guard let controller, SGSimpleSettings.shared.newLocalPremiumUI else { return }
-        let data = CollectibleItemInfoScreen.previewData(peer: peer, value: value, isPhone: isPhone, date: metadata.date, nanotons: metadata.nanotons)
-        controller.push(CollectibleItemInfoScreen(context: context, initialData: data))
-    })
+    let data = CollectibleItemInfoScreen.previewData(peer: nil, value: value, isPhone: isPhone, date: metadata.date, nanotons: metadata.nanotons)
+    controller.push(CollectibleItemInfoScreen(context: context, initialData: data))
 }

@@ -1730,7 +1730,7 @@ final class UserAppearanceScreenComponent: Component {
                         header: nil,
                         footer: AnyComponent(MultilineTextComponent(
                             text: .plain(NSAttributedString(
-                                string: self.nexgramLocalMode ? (environment.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Локальный предпросмотр. Другие пользователи не видят эти изменения." : "Local preview. Other users do not see these changes.") : environment.strings.NameColor_ChatPreview_Description_Account,
+                                string: self.nexgramLocalMode ? (environment.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Предпросмотр. Другие пользователи не видят эти изменения." : "Preview. Other users do not see these changes.") : environment.strings.NameColor_ChatPreview_Description_Account,
                                 font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
                                 textColor: environment.theme.list.freeTextColor
                             )),

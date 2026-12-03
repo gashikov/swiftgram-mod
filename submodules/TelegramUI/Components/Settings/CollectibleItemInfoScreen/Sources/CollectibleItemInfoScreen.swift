@@ -303,7 +303,7 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                 let date = stringForDate(timestamp: info.purchaseDate, strings: environment.strings)
                 let amount = formatTonAmountText(info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat)
                 let russian = environment.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                textText.setAttributedString(NSAttributedString(string: (russian ? "Дата добавления: " : "Date added: ") + date + "\n" + (russian ? "Пример цены (вымышленный): " : "Example price (fictional): ") + amount + " TON", font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
+                textText.setAttributedString(NSAttributedString(string: (russian ? "Дата добавления: " : "Date added: ") + date + "\n" + (russian ? "Пример цены (вымышленный): " : "Example price (fictional): ") + amount + " TON\n" + (russian ? "Предпросмотр не подтверждает владение." : "Preview does not confirm ownership."), font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
             }
             let currencySymbolRange = (textText.string as NSString).range(of: "~")
             
