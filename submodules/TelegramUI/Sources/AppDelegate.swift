@@ -1038,7 +1038,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }, getAvailableAlternateIcons: {
             if #available(iOS 10.3, *) {
                 // The app-icon picker exposes exactly one non-Premium choice.
-                let icons = [PresentationAppIcon(name: "SGDucky", imageName: "SGDucky")]
+                let icons = [PresentationAppIcon(name: "SGDucky", imageName: "SGDucky", isDefault: true)]
 
                 return icons
             } else {
