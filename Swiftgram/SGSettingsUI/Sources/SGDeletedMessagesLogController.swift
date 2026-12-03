@@ -89,9 +89,15 @@ private enum SGDeletedMessagesLogEntry: ItemListNodeEntry {
         case let .info(text), let .empty(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         case let .message(_, item, label, text):
+            let deleteIcon: UIImage?
+            if #available(iOS 13.0, *) {
+                deleteIcon = UIImage(systemName: "trash.fill")?.withTintColor(presentationData.theme.list.itemDestructiveColor, renderingMode: .alwaysOriginal)
+            } else {
+                deleteIcon = PresentationResourcesItemList.deleteIconImage(presentationData.theme)
+            }
             return ItemListTextWithLabelItem(presentationData: presentationData, label: label, text: text, style: .blocks, enabledEntityTypes: [], multiline: true, sectionId: self.section, action: {
                 arguments.openMessage(item)
-            })
+            }, labelIcon: deleteIcon)
         case let .clear(text):
             return ItemListActionItem(presentationData: presentationData, title: text, kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.clearLog()
@@ -116,7 +122,7 @@ private func sgDeletedMessagesLogEntries(presentationData: PresentationData, ite
     dateFormatter.timeStyle = .short
 
     for (index, item) in items.enumerated() {
-        var label = item.chat?.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder) ?? i18n("DeletedLog.UnknownChat", lang)
+        var label = i18n("Nexgram.DeletedLog.ItemDeleted", lang) + " · " + (item.chat?.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder) ?? i18n("DeletedLog.UnknownChat", lang))
         if let author = item.author, author.id != item.chat?.id {
             label += " · " + author.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder)
         }

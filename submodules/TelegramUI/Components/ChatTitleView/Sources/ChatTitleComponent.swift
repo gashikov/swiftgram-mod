@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import UIKit
 import Display
@@ -659,6 +660,8 @@ public final class ChatTitleComponent: Component {
                             if let verificationIconFileId = peer.verificationIconFileId {
                                 titleVerifiedIcon = .emojiStatus(PeerEmojiStatus(content: .emoji(fileId: verificationIconFileId), expirationDate: nil))
                             }
+                        } else if peerView.peerId == component.context.account.peerId, !hidePeerStatus, SGSimpleSettings.shared.newLocalPremiumUI, let fileId = SGSimpleSettings.shared.localEmojiStatus(accountId: component.context.account.peerId.toInt64()) {
+                            titleStatusIcon = .emojiStatus(PeerEmojiStatus(content: .emoji(fileId: fileId), expirationDate: nil))
                         }
                     }
                     if peerView.peerId.namespace == Namespaces.Peer.SecretChat {

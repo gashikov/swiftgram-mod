@@ -38,7 +38,19 @@ public class SGLocalizationManager {
     public func localizedString(_ key: String, _ locale: String = SGFallbackLocale, args: CVarArg...) -> String {
         let sanitizedLocale = self.sanitizeLocale(locale)
         
-        if let localizedString = findLocalizedString(forKey: key, inLocale: sanitizedLocale) {
+        if var localizedString = findLocalizedString(forKey: key, inLocale: sanitizedLocale) {
+            // Brand only neutral UI descriptions. Preserve upstream legal and service names/URLs.
+            let nexgramKeys: Set<String> = [
+                "Settings.Folders.RememberLast.Notice", "Settings.Translation.Backend.Notice",
+                "Settings.Transcription.Backend.Notice", "Common.UseTelegramForPremium",
+                "Settings.ContextMenu.Notice", "Settings.CallConfirmation.Notice",
+                "SessionBackup.DeleteAll.Text", "SessionBackup.DeleteSingle.Text",
+                "SessionBackup.RemoveFromApp.Text", "PayWall.SessionBackup.Description",
+                "PayWall.MessageFilter.Description", "PayWall.AppIcons.Notice"
+            ]
+            if nexgramKeys.contains(key) {
+                localizedString = localizedString.replacingOccurrences(of: "Swiftgram+", with: "Nexgram").replacingOccurrences(of: "Swiftgram", with: "Nexgram")
+            }
             if args.isEmpty {
                 return String(format: localizedString)
             } else {
@@ -96,7 +108,9 @@ public class SGLocalizationManager {
             sanitizedLocale = String(locale.dropLast(rawSuffix.count))
         }
 
-        if sanitizedLocale == "pt-br" {
+        if sanitizedLocale.lowercased() == "ru" || sanitizedLocale.lowercased().hasPrefix("ru-") {
+            sanitizedLocale = "ru"
+        } else if sanitizedLocale == "pt-br" {
             sanitizedLocale = "pt"
         } else if sanitizedLocale == "nb" {
             sanitizedLocale = "no"
@@ -106,6 +120,11 @@ public class SGLocalizationManager {
     }
 
     private func findLocalizedString(forKey key: String, inLocale locale: String) -> String? {
+        // Keep Nexgram's bundled Russian translations ahead of upstream web strings.
+        // Other locales retain the original web-first behaviour.
+        if locale == "ru", let string = self.localizations[locale]?[key], !string.isEmpty {
+            return string
+        }
         if let string = self.webLocalizations[locale]?[key], !string.isEmpty {
             return string
         }

@@ -102,6 +102,7 @@ public class SGSimpleSettings {
         case bottomTabStyle
         case rememberLastFolder
         case lastAccountFolders
+        case ayuFolderColors
         case localDNSForProxyHost
         case sendLargePhotos
         case outgoingPhotoQuality
@@ -192,6 +193,7 @@ public class SGSimpleSettings {
         case saveEditHistory
         case bypassIOSRestrictions
         case hideSponsoredMessages
+        case newLocalPremiumUI
         case hideBlockedUsers
     }
     
@@ -278,6 +280,7 @@ public class SGSimpleSettings {
         Keys.rememberLastFolder.rawValue: false,
         Keys.bottomTabStyle.rawValue: BottomTabStyleValues.telegram.rawValue,
         Keys.lastAccountFolders.rawValue: [:],
+        Keys.ayuFolderColors.rawValue: [:],
         Keys.localDNSForProxyHost.rawValue: false,
         Keys.sendLargePhotos.rawValue: false,
         Keys.outgoingPhotoQuality.rawValue: 70,
@@ -369,6 +372,7 @@ public class SGSimpleSettings {
         Keys.saveEditHistory.rawValue: true,
         Keys.bypassIOSRestrictions.rawValue: false,
         Keys.hideSponsoredMessages.rawValue: false,
+        Keys.newLocalPremiumUI.rawValue: false,
         Keys.hideBlockedUsers.rawValue: true,
         Keys.showRepostToStoryV2.rawValue: true,
         Keys.hideAccountInNotifications.rawValue: false,
@@ -405,6 +409,17 @@ public class SGSimpleSettings {
     }
     
     public var lastAccountFolders = UserDefaultsBackedDictionary<String, Int32>(userDefaultsKey: Keys.lastAccountFolders.rawValue, threadSafe: false)
+
+    // Local UI overrides only; never written to ChatListFilterData.
+    public static let ayuFolderColorsChanged = Notification.Name("AyuFolderColorsChanged")
+    public var ayuFolderColors = UserDefaultsBackedDictionary<String, Int32>(userDefaultsKey: Keys.ayuFolderColors.rawValue, threadSafe: false)
+    public func ayuFolderColorKey(accountId: Int64, folderId: Int32) -> String {
+        return "\(accountId):\(folderId)"
+    }
+    public func setAyuFolderColor(accountId: Int64, folderId: Int32, color: Int32?) {
+        self.ayuFolderColors[self.ayuFolderColorKey(accountId: accountId, folderId: folderId)] = color
+        NotificationCenter.default.post(name: SGSimpleSettings.ayuFolderColorsChanged, object: nil)
+    }
     
     @UserDefault(key: Keys.localDNSForProxyHost.rawValue)
     public var localDNSForProxyHost: Bool
@@ -619,6 +634,100 @@ public class SGSimpleSettings {
 
     @UserDefault(key: Keys.hideSponsoredMessages.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     public var hideSponsoredMessages: Bool
+
+    // Display preference only. Never use this number for authentication, sharing or account mutations.
+    private func nexLocalPhoneKey(accountId: Int64) -> String {
+        return "nexgram.localPhone.\(accountId)"
+    }
+
+    public func nexLocalPhone(accountId: Int64) -> String? {
+        return UserDefaults.standard.string(forKey: nexLocalPhoneKey(accountId: accountId))
+    }
+
+    @discardableResult
+    public func setNexLocalPhone(_ input: String?, accountId: Int64) -> Bool {
+        let key = nexLocalPhoneKey(accountId: accountId)
+        guard let input else {
+            UserDefaults.standard.removeObject(forKey: key)
+            NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+            return true
+        }
+        let allowed = CharacterSet(charactersIn: "+0123456789 ()-")
+        guard input.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
+        let compact = input.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+        guard compact.hasPrefix("+888"), compact.count >= 5, compact.count <= 16,
+              compact.dropFirst().allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return false }
+        UserDefaults.standard.set(compact, forKey: key)
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+        return true
+    }
+
+    // These keys are private to this installation and partitioned by account id.
+    // They are display preferences, not Telegram entitlement or server profile fields.
+    private func localAppearanceKey(_ field: String, accountId: Int64) -> String {
+        return "nexgram.localAppearance.\(accountId).\(field)"
+    }
+
+    public func localEmojiStatus(accountId: Int64) -> Int64? {
+        let value = UserDefaults.standard.object(forKey: localAppearanceKey("emoji", accountId: accountId)) as? NSNumber
+        return value?.int64Value
+    }
+
+    public func setLocalEmojiStatus(_ value: Int64?, accountId: Int64) {
+        let key = localAppearanceKey("emoji", accountId: accountId)
+        if let value, value != 0 {
+            UserDefaults.standard.set(value, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func localNameColor(accountId: Int64) -> Int32? {
+        let value = UserDefaults.standard.object(forKey: localAppearanceKey("nameColor", accountId: accountId)) as? NSNumber
+        return value?.int32Value
+    }
+
+    public func setLocalNameColor(_ value: Int32?, accountId: Int64) {
+        let key = localAppearanceKey("nameColor", accountId: accountId)
+        if let value, (0 ... 6).contains(value) {
+            UserDefaults.standard.set(value, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    public func localProfileColor(accountId: Int64) -> Int32? {
+        let value = UserDefaults.standard.object(forKey: localAppearanceKey("profileColor", accountId: accountId)) as? NSNumber
+        return value?.int32Value
+    }
+
+    public func setLocalProfileColor(_ value: Int32?, accountId: Int64) {
+        let key = localAppearanceKey("profileColor", accountId: accountId)
+        if let value, (0 ... 6).contains(value) {
+            UserDefaults.standard.set(value, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
+    // UI-only capability: never use this to authorize network requests or mutate a peer.
+    public static let localPremiumUIChanged = Notification.Name("SGLocalPremiumUIChanged")
+
+    @UserDefault(key: Keys.newLocalPremiumUI.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
+    public var newLocalPremiumUI: Bool {
+        didSet {
+            if oldValue != newLocalPremiumUI {
+                NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+            }
+        }
+    }
+
+    public func allowsLocalPremiumUI(serverPremium: Bool) -> Bool {
+        return serverPremium || newLocalPremiumUI
+    }
 
     @UserDefault(key: Keys.hideBlockedUsers.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     public var hideBlockedUsers: Bool

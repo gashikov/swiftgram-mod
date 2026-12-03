@@ -22,6 +22,8 @@ import AppBundle
 import WebKit
 import PeerNameColorScreen
 import UndoUI
+import EntityKeyboard
+import EmojiStatusSelectionComponent
 
 
 private enum SGControllerSection: Int32, SGItemListSection {
@@ -119,6 +121,7 @@ private enum SGBoolSetting: String {
     case saveEditHistory
     case bypassIOSRestrictions
     case hideSponsoredMessages
+    case newLocalPremiumUI
     case ghostModeAll
     case hideBlockedUsers
 }
@@ -145,6 +148,12 @@ private enum SGSliderSetting: String {
 private enum SGDisclosureLink: String {
     case contentSettings
     case languageSettings
+    case localPhoneNumber
+    case localAdvancedFeatures
+    case localEmojiStatus
+    case resetLocalEmojiStatus
+    case localProfileColor
+    case localNameColor
     case deletedMessagesLog // MARK: Swiftgram Mod
 }
 
@@ -220,8 +229,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .profiles, text: i18n("Settings.ShowRegDate.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .profiles, settingName: .showCreationDate, value: SGSimpleSettings.shared.showCreationDate, text: i18n("Settings.ShowCreationDate", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .profiles, text: i18n("Settings.ShowCreationDate.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .profiles, settingName: .confirmCalls, value: SGSimpleSettings.shared.confirmCalls, text: i18n("Settings.CallConfirmation", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .profiles, text: i18n("Settings.CallConfirmation.Notice", lang)))
+    // Hidden by request; the saved value and underlying behavior remain unchanged.
+    id.increment(2)
     
     entries.append(.header(id: id.count, section: .stories, text: strings.AutoDownloadSettings_Stories.uppercased(), badge: nil))
     entries.append(.toggle(id: id.count, section: .stories, settingName: .hideStories, value: SGSimpleSettings.shared.hideStories, text: i18n("Settings.Stories.Hide", lang), enabled: true))
@@ -292,36 +301,15 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.toggle(id: id.count, section: .contextMenu, settingName: .contextShowJson, value: SGSimpleSettings.shared.contextShowJson, text: "JSON", enabled: true))
     /* entries.append(.toggle(id: id.count, section: .contextMenu, settingName: .contextShowRestrict, value: SGSimpleSettings.shared.contextShowRestrict, text: strings.Conversation_ContextMenuBan)) */
     
-    entries.append(.header(id: id.count, section: .accountColors, text: i18n("Settings.CustomColors.Header", lang), badge: nil))
-    entries.append(.header(id: id.count, section: .accountColors, text: i18n("Settings.CustomColors.Saturation", lang), badge: nil))
-    let accountColorSaturation = SGSimpleSettings.shared.accountColorsSaturation
-    entries.append(.percentageSlider(id: id.count, section: .accountColors, settingName: .accountColorsSaturation, value: accountColorSaturation))
-//    let nameColor: PeerNameColor
-//    if let updatedNameColor = state.updatedNameColor {
-//        nameColor = updatedNameColor
-//    } else {
-//        nameColor = .blue
-//    }
-//    let _ = nameColors.get(nameColor, dark: presentationData.theme.overallDarkAppearance)
-//    entries.append(.peerColorPicker(id: entries.count, section: .other,
-//        colors: nameColors,
-//        currentColor: nameColor, // TODO: PeerNameColor(rawValue: <#T##Int32#>)
-//        currentSaturation: accountColorSaturation
-//    ))
-    
-    if accountColorSaturation == 0 {
-        id.increment(100)
-        entries.append(.peerColorDisclosurePreview(id: id.count, section: .accountColors, name: "\(strings.UserInfo_FirstNamePlaceholder) \(strings.UserInfo_LastNamePlaceholder)", color:         presentationData.theme.chat.message.incoming.accentTextColor))
+    // Hide saturation controls without changing the account color setting.
+    id.increment(3)
+    if SGSimpleSettings.shared.accountColorsSaturation == 0 {
+        id.increment(101)
     } else {
-        id.increment(200)
-        for index in nameColors.displayOrder.prefix(3) {
-            let color: PeerNameColor = PeerNameColor(rawValue: index)
-            let colors = nameColors.get(color, dark: presentationData.theme.overallDarkAppearance)
-            entries.append(.peerColorDisclosurePreview(id: id.count, section: .accountColors, name: "\(strings.UserInfo_FirstNamePlaceholder) \(strings.UserInfo_LastNamePlaceholder)", color: colors.main))
-        }
+        id.increment(200 + min(3, nameColors.displayOrder.count))
     }
-    entries.append(.notice(id: id.count, section: .accountColors, text: i18n("Settings.CustomColors.Saturation.Notice", lang)))
-    
+    id.increment(1)
+
     id.increment(10000)
     entries.append(.header(id: id.count, section: .other, text: strings.Appearance_Other.uppercased(), badge: nil))
     entries.append(.toggle(id: id.count, section: .other, settingName: .videoControlsInFooter, value: SGSimpleSettings.shared.videoControlsInFooter, text: i18n("Settings.videoControlsInFooter", lang), enabled: true))
@@ -352,6 +340,10 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     
     // MARK: Swiftgram Mod
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Header", lang), badge: nil))
+    if SGSimpleSettings.shared.newLocalPremiumUI {
+        entries.append(.disclosure(id: id.count, section: .mod, link: .localPhoneNumber, text: i18n("Nexgram.LocalPhone.Title", lang)))
+        entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalPhone.Notice", lang)))
+    }
     entries.append(.toggle(id: id.count, section: .mod, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
     entries.append(.disclosure(id: id.count, section: .mod, link: .deletedMessagesLog, text: i18n("DeletedLog.Title", lang)))
@@ -370,6 +362,13 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideSponsored.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .mod, settingName: .hideBlockedUsers, value: SGSimpleSettings.shared.hideBlockedUsers, text: i18n("Settings.Mod.HideBlocked", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .mod, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .mod, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
+    if SGSimpleSettings.shared.newLocalPremiumUI {
+        entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalEmojiStatus, text: i18n("Nexgram.LocalAppearance.ResetEmoji", lang)))
+        entries.append(.disclosure(id: id.count, section: .mod, link: .localProfileColor, text: i18n("Nexgram.LocalAppearance.ProfileColor", lang)))
+        entries.append(.notice(id: id.count, section: .mod, text: i18n("Nexgram.LocalAppearance.Notice", lang)))
+    }
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
     let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode
     entries.append(.toggle(id: id.count, section: .mod, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
@@ -386,6 +385,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
 public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int? = nil*/) -> ViewController {
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var pushControllerImpl: ((ViewController) -> Void)?
+    var presentLocalPhoneInput: (() -> Void)?
 //    var getRootControllerImpl: (() -> UIViewController?)?
 //    var getNavigationControllerImpl: (() -> NavigationController?)?
     var askForRestart: (() -> Void)?
@@ -607,6 +607,10 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             SGSimpleSettings.shared.bypassIOSRestrictions = value
         case .hideSponsoredMessages:
             SGSimpleSettings.shared.hideSponsoredMessages = value
+        case .newLocalPremiumUI:
+            SGSimpleSettings.shared.newLocalPremiumUI = value
+            SGSimpleSettings.shared.synchronizeShared()
+            simplePromise.set(true)
         case .hideBlockedUsers:
             SGSimpleSettings.shared.hideBlockedUsers = value
         case .ghostModeAll:
@@ -808,8 +812,54 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             case .languageSettings:
                 pushControllerImpl?(context.sharedContext.makeLocalizationListController(context: context))
             // MARK: Swiftgram Mod
+            case .localPhoneNumber:
+                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                presentLocalPhoneInput?()
             case .deletedMessagesLog:
                 pushControllerImpl?(sgDeletedMessagesLogController(context: context))
+            case .localAdvancedFeatures:
+                break // Pro entry is hidden; underlying settings and data remain intact.
+            case .resetLocalEmojiStatus:
+                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                SGSimpleSettings.shared.setLocalEmojiStatus(nil, accountId: context.account.peerId.toInt64())
+                simplePromise.set(true)
+            case .localEmojiStatus:
+                // Disabled until a picker can guarantee fully offline asset access.
+                break
+            case .localProfileColor, .localNameColor:
+                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                let isNameColor = link == .localNameColor
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let lang = presentationData.strings.baseLanguageCode
+                let sheet = ActionSheetController(presentationData: presentationData)
+                let accountId = context.account.peerId.toInt64()
+                var items: [ActionSheetItem] = []
+                let keys = ["red", "orange", "violet", "green", "cyan", "blue", "pink"]
+                for (index, key) in keys.enumerated() {
+                    items.append(ActionSheetButtonItem(title: i18n("Nexgram.LocalAppearance.Color.\(key)", lang), color: .accent, action: { [weak sheet] in
+                        sheet?.dismissAnimated()
+                        guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
+                        if isNameColor {
+                            SGSimpleSettings.shared.setLocalNameColor(Int32(index), accountId: accountId)
+                        } else {
+                            SGSimpleSettings.shared.setLocalProfileColor(Int32(index), accountId: accountId)
+                        }
+                        simplePromise.set(true)
+                    }))
+                }
+                items.append(ActionSheetButtonItem(title: i18n(isNameColor ? "Nexgram.LocalAppearance.ResetNameColor" : "Nexgram.LocalAppearance.ResetColor", lang), color: .destructive, action: { [weak sheet] in
+                    sheet?.dismissAnimated()
+                    if isNameColor {
+                        SGSimpleSettings.shared.setLocalNameColor(nil, accountId: accountId)
+                    } else {
+                        SGSimpleSettings.shared.setLocalProfileColor(nil, accountId: accountId)
+                    }
+                    simplePromise.set(true)
+                }))
+                sheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
+                    ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak sheet] in sheet?.dismissAnimated() })
+                ])])
+                presentControllerImpl?(sheet, ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
             case .contentSettings:
                 let _ = (getSGSettingsURL(context: context) |> deliverOnMainQueue).start(next: { [weak context] url in
                     guard let strongContext = context else {
@@ -845,7 +895,7 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
         
         let entries = SGControllerEntries(presentationData: presentationData, callListSettings: callListSettings, experimentalUISettings: experimentalUISettings, appConfiguration: appConfiguration, nameColors: PeerNameColors.with(availableReplyColors: availableReplyColors, availableProfileColors: availableProfileColors), state: state)
         
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Swiftgram"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Nexgram"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         
         // TODO(swiftgram): focusOnItemTag support
         /* var index = 0
@@ -865,6 +915,36 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
     }
     
     let controller = ItemListController(context: context, state: signal)
+    presentLocalPhoneInput = { [weak controller, weak context] in
+        guard let controller, let context else { return }
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let lang = presentationData.strings.baseLanguageCode
+        let accountId = context.account.peerId.toInt64()
+        let alert = UIAlertController(title: i18n("Nexgram.LocalPhone.Title", lang), message: i18n("Nexgram.LocalPhone.Notice", lang), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.keyboardType = .phonePad
+            field.placeholder = "+888"
+            field.text = SGSimpleSettings.shared.nexLocalPhone(accountId: accountId) ?? "+888"
+        }
+        alert.addAction(UIAlertAction(title: presentationData.strings.Common_Cancel, style: .cancel))
+        alert.addAction(UIAlertAction(title: i18n("Nexgram.LocalPhone.Server", lang), style: .default, handler: { _ in
+            SGSimpleSettings.shared.setNexLocalPhone(nil, accountId: accountId)
+            simplePromise.set(true)
+        }))
+        alert.addAction(UIAlertAction(title: i18n("Nexgram.LocalPhone.Save", lang), style: .default, handler: { [weak alert, weak controller, weak context] _ in
+            guard let controller, let context else { return }
+            let value = alert?.textFields?.first?.text ?? ""
+            if SGSimpleSettings.shared.setNexLocalPhone(value, accountId: accountId) {
+                simplePromise.set(true)
+            } else {
+                let current = context.sharedContext.currentPresentationData.with { $0 }
+                let error = UIAlertController(title: i18n("Nexgram.LocalPhone.InvalidTitle", current.strings.baseLanguageCode), message: i18n("Nexgram.LocalPhone.Invalid", current.strings.baseLanguageCode), preferredStyle: .alert)
+                error.addAction(UIAlertAction(title: current.strings.Common_OK, style: .default))
+                controller.present(error, animated: true)
+            }
+        }))
+        controller.present(alert, animated: true)
+    }
     presentControllerImpl = { [weak controller] c, a in
         controller?.present(c, in: .window(.root), with: a)
     }

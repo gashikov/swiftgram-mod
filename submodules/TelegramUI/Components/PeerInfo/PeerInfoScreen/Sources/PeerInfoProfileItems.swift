@@ -1,9 +1,11 @@
 import SGSimpleSettings // MARK: Swiftgram
+import SGStrings
 import Foundation
 import UIKit
 import Display
 import AccountContext
 import TelegramPresentationData
+import PresentationDataUtils
 import TelegramCore
 import PeerInfoUI
 import TextFormat
@@ -176,18 +178,25 @@ func infoItems(
             ))
         }
         
-        if let phone = user.phone, !(SGSimpleSettings.shared.hidePhoneInSettings && isMyProfile) {
+        let localPhone = SGSimpleSettings.shared.newLocalPremiumUI && isMyProfile && user.id == context.account.peerId ? SGSimpleSettings.shared.nexLocalPhone(accountId: context.account.peerId.toInt64()) : nil
+        if let phone = localPhone ?? user.phone, !(SGSimpleSettings.shared.hidePhoneInSettings && isMyProfile) {
             let formattedPhone = formatPhoneNumber(context: context, number: phone)
             let label: String
-            if formattedPhone.hasPrefix("+888 ") {
+            if localPhone != nil || formattedPhone.hasPrefix("+888 ") {
                 label = presentationData.strings.UserInfo_AnonymousNumberLabel
             } else {
                 label = presentationData.strings.ContactInfo_PhoneLabelMobile
             }
+            let showLocalExplanation: () -> Void = {
+                let lang = presentationData.strings.baseLanguageCode
+                interaction.getController()?.present(textAlertController(context: context, title: nil, text: i18n("Nexgram.LocalPhone.TapNotice", lang), actions: [
+                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_OK, action: {})
+                ]), in: .window(.root))
+            }
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: label, text: formattedPhone, textColor: .accent, action: { node, progress in
-                interaction.openPhone(phone, node, nil, progress)
+                if localPhone != nil { showLocalExplanation() } else { interaction.openPhone(phone, node, nil, progress) }
             }, longTapAction: nil, contextAction: { node, gesture, _ in
-                interaction.openPhone(phone, node, gesture, nil)
+                if localPhone != nil { showLocalExplanation() } else { interaction.openPhone(phone, node, gesture, nil) }
             }, requestLayout: { animated in
                 interaction.requestLayout(animated)
             }))

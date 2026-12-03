@@ -639,6 +639,32 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                     markerColor = dateColor
                 }
                 let combined = NSMutableAttributedString()
+                let prefix = String(updatedDateText[..<start])
+                if !prefix.isEmpty {
+                    combined.append(NSAttributedString(string: prefix, font: dateFont, textColor: dateColor))
+                }
+                // A small local SF Symbol is laid out with the date, not over the check marks.
+                let destructiveColor = arguments.presentationData.theme.theme.list.itemDestructiveColor
+                let sourceIcon: UIImage?
+                if #available(iOS 13.0, *) {
+                    sourceIcon = UIImage(systemName: "trash.fill")?.withTintColor(destructiveColor, renderingMode: .alwaysOriginal)
+                } else {
+                    sourceIcon = PresentationResourcesItemList.deleteIconImage(arguments.presentationData.theme.theme)
+                }
+                if let sourceIcon {
+                    let side = max(9.0, dateFont.pointSize)
+                    if let icon = generateImage(CGSize(width: side, height: side), contextGenerator: { size, context in
+                        context.clear(CGRect(origin: .zero, size: size))
+                        UIGraphicsPushContext(context)
+                        sourceIcon.draw(in: CGRect(origin: .zero, size: size))
+                        UIGraphicsPopContext()
+                    }) {
+                        let placeholder = NSMutableAttributedString(attributedString: NSAttributedString(string: "\u{25A0}", font: dateFont, textColor: destructiveColor))
+                        placeholder.addAttribute(.attachment, value: icon, range: NSRange(location: 0, length: placeholder.length))
+                        combined.append(placeholder)
+                        combined.append(NSAttributedString(string: " ", font: dateFont, textColor: dateColor))
+                    }
+                }
                 combined.append(NSAttributedString(string: label + " ", font: dateFont, textColor: markerColor))
                 combined.append(NSAttributedString(string: rest, font: dateFont, textColor: dateColor))
                 dateAttributedString = combined

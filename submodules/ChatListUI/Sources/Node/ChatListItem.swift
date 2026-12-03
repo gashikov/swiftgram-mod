@@ -3627,6 +3627,12 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     }
                 }
             }
+            // Saved Messages is the account's own row; no other peer is overridden.
+            if isAccountPeer && !isPeerGroup && threadInfo == nil && SGSimpleSettings.shared.newLocalPremiumUI,
+               case let .chat(itemPeer) = contentPeer, let peer = itemPeer.chatOrMonoforumMainPeer, peer.id == item.context.account.peerId,
+               let fileId = SGSimpleSettings.shared.localEmojiStatus(accountId: item.context.account.peerId.toInt64()) {
+                currentStatusIconContent = .animation(content: .customEmoji(fileId: fileId), size: CGSize(width: 32.0, height: 32.0), placeholderColor: item.presentationData.theme.list.mediaPlaceholderColor, themeColor: item.presentationData.theme.list.itemAccentColor, loopMode: .count(2))
+            }
             if let currentSecretIconImage = currentSecretIconImage {
                 titleIconsWidth += currentSecretIconImage.size.width + 2.0
             }

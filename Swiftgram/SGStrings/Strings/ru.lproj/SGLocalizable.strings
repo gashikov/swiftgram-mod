@@ -1,5 +1,13 @@
 "Settings.ContentSettings" = "Настройки контента";
 
+"Ayu.FolderColor.Default" = "Цвет папки: по умолчанию";
+"Ayu.FolderColor.Red" = "Цвет папки: красный";
+"Ayu.FolderColor.Orange" = "Цвет папки: оранжевый";
+"Ayu.FolderColor.Green" = "Цвет папки: зелёный";
+"Ayu.FolderColor.Blue" = "Цвет папки: синий";
+"Ayu.FolderColor.Purple" = "Цвет папки: фиолетовый";
+
+
 "Settings.Tabs.Header" = "ВКЛАДКИ";
 "Settings.Tabs.HideTabBar" = "Скрыть панель вкладок";
 "Settings.Tabs.ShowContacts" = "Вкладка «Контакты»";
@@ -18,7 +26,7 @@
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Скрыть \"%@\"";
 "Settings.Folders.RememberLast" = "Открывать последнюю папку";
-"Settings.Folders.RememberLast.Notice" = "Swiftgram откроет последнюю использованную папку после перезапуска или переключения учетной записи";
+"Settings.Folders.RememberLast.Notice" = "Nexgram откроет последнюю использованную папку после перезапуска или переключения учетной записи";
 
 "Settings.Folders.CompactNames" = "Уменьшенные расстояния";
 "Settings.Folders.AllChatsTitle" = "Название \"Все чаты\"";
@@ -44,7 +52,7 @@
 /* Do not translate */
 "Settings.Translation.Backend.gtranslate" = "GTranslate";
 "Settings.Translation.Backend.system" = "Система";
-"Settings.Translation.Backend.Notice" = "Swiftgram будет использовать %@, если выбранный сервис перевода недоступен.";
+"Settings.Translation.Backend.Notice" = "Nexgram будет использовать %@, если выбранный сервис перевода недоступен.";
 
 "Settings.Transcription.Header" = "ГОЛОС В ТЕКСТ";
 "Settings.Transcription.Backend" = "Сервис";
@@ -52,7 +60,7 @@
 "Settings.Transcription.Backend.default" = "Telegram";
 /* Do not translate */
 "Settings.Transcription.Backend.apple" = "Apple";
-"Settings.Transcription.Backend.Notice" = "Swiftgram будет использовать %@, если выбранный сервис транскрипции недоступен.";
+"Settings.Transcription.Backend.Notice" = "Nexgram будет использовать %@, если выбранный сервис транскрипции недоступен.";
 
 "Stories.Warning.Author" = "Автор";
 "Stories.Warning.ViewStory" = "Просмотреть историю?";
@@ -101,7 +109,7 @@
 "Common.RestartRequired" = "Необходим перезапуск";
 "Common.RestartNow" = "Перезапустить Сейчас";
 "Common.OpenTelegram" = "Открыть Telegram";
-"Common.UseTelegramForPremium" = "Обратите внимание, что для получения Telegram Premium, вы должны использовать официальное приложение Telegram. Как только вы получите Telegram Premium, все его функции станут доступны в Swiftgram.";
+"Common.UseTelegramForPremium" = "Обратите внимание, что для получения Telegram Premium, вы должны использовать официальное приложение Telegram. Как только вы получите Telegram Premium, все его функции станут доступны в Nexgram.";
 "Common.UpdateOS" = "Требуется обновление iOS";
 "Common.KnowWhatYouDo" = "Пожалуйста, меняйте эти настройки только если вы знаете, что они делают.";
 
@@ -117,7 +125,7 @@
 "ContextMenu.SelectFromUser" = "Выбрать от Автора";
 
 "Settings.ContextMenu" = "КОНТЕКСТНОЕ МЕНЮ";
-"Settings.ContextMenu.Notice" = "Выключенные пункты будут доступны в подменю «Swiftgram».";
+"Settings.ContextMenu.Notice" = "Выключенные пункты будут доступны в подменю «Nexgram».";
 
 
 "Settings.ChatSwipeOptions" = "Опции чатов при свайпе";
@@ -161,7 +169,7 @@
 "Settings.secondsInMessages" = "Секунды в Сообщениях";
 
 "Settings.CallConfirmation" = "Подтверждение вызова";
-"Settings.CallConfirmation.Notice" = "Swiftgram запросит подтверждение перед совершением звонка.";
+"Settings.CallConfirmation.Notice" = "Nexgram запросит подтверждение перед совершением звонка.";
 
 /* Confirmation before making a Call */
 "CallConfirmation.Audio.Title" = "Позвонить?";
@@ -186,11 +194,11 @@
 "SessionBackup.LoggedIn" = "Залогинен";
 "SessionBackup.LoggedOut" = "Разлогинен";
 "SessionBackup.DeleteAll.Title" = "Удалить все сессии?";
-"SessionBackup.DeleteAll.Text" = "Все сессии будут удалены из Keychain.\n\nАккаунты не будут разлогинены из Swiftgram.";
+"SessionBackup.DeleteAll.Text" = "Все сессии будут удалены из Keychain.\n\nАккаунты не будут разлогинены из Nexgram.";
 "SessionBackup.DeleteSingle.Title" = "Удалить 1 (одну) сессию?";
-"SessionBackup.DeleteSingle.Text" = "%@ сессия будет удалена из Keychain.\n\nАккаунт не будет разлогинен из Swiftgram.";
+"SessionBackup.DeleteSingle.Text" = "%@ сессия будет удалена из Keychain.\n\nАккаунт не будет разлогинен из Nexgram.";
 "SessionBackup.RemoveFromApp.Title" = "Удалить аккаунт из приложения?";
-"SessionBackup.RemoveFromApp.Text" = "%@ сессия БУДЕТ УДАЛЕНА из Swiftgram! Сессия останется активной, чтобы вы могли восстановить ее позже.";
+"SessionBackup.RemoveFromApp.Text" = "%@ сессия БУДЕТ УДАЛЕНА из Nexgram! Сессия останется активной, чтобы вы могли восстановить ее позже.";
 "SessionBackup.Notice" = "Сессии шифруются и хранятся в Keychain устройства. Сессии никогда не покидают ваше устройство.\n\nВАЖНО: Чтобы восстановить сессии на новом устройстве или после сброса системы, ОБЯЗАТЕЛЬНО включите шифрование резервных копий ОС, иначе Keychain будет утерян при восстановлении.\n\nПРИМЕЧАНИЕ: Сессии всё ещё могут быть разлогинены самим Telegram или с другого устройства.";
 
 "AuthorizationError.Notice" = "Telegram разлогинил текущую сессию.";
@@ -217,11 +225,11 @@
 
 "PayWall.SessionBackup.Title" = "Бэкап Аккаунтов";
 "PayWall.SessionBackup.Notice" = "Вход в аккаунты без кода, даже после переустановки. Безопасное хранение в Keychain на устройстве.";
-"PayWall.SessionBackup.Description" = "Смена устройства или удаление Swiftgram больше не проблема. Восстановите все ваши Сессии, которые активны на серверах Telegram.";
+"PayWall.SessionBackup.Description" = "Смена устройства или удаление Nexgram больше не проблема. Восстановите все ваши Сессии, которые активны на серверах Telegram.";
 
 "PayWall.MessageFilter.Title" = "Фильтр сообщений";
 "PayWall.MessageFilter.Notice" = "Уменьшает видимость навязчивых сообщений со СПАМом или рекламой.";
-"PayWall.MessageFilter.Description" = "Создайте список ключевых слов, которые вы не хотите встречать, и Swiftgram снизит их видимость.";
+"PayWall.MessageFilter.Description" = "Создайте список ключевых слов, которые вы не хотите встречать, и Nexgram снизит их видимость.";
 
 "PayWall.Notifications.Title" = "Отключение @тэгов и ответов";
 "PayWall.Notifications.Notice" = "Скрывает или приглушает неважные уведомления.";
@@ -232,10 +240,10 @@
 "PayWall.InputToolbar.Description" = "Применяйте и очищайте форматирование, переносите абзацы как Pro.";
 
 "PayWall.AppIcons.Title" = "Уникальные иконки приложения";
-"PayWall.AppIcons.Notice" = "Настройка внешнего вида Swiftgram на главном экране.";
+"PayWall.AppIcons.Notice" = "Настройка внешнего вида Nexgram на главном экране.";
 
-"PayWall.About.Title" = "О Swiftgram Pro";
-"PayWall.About.Notice" = "Бесплатная версия Swiftgram предлагает десятки функций и улучшений по сравнению с приложением Telegram. Новые функции и синхронизация Swiftgram с ежемесячными обновлениями Telegram — это огромные усилия, требующие много времени и дорогой техники.\n\nSwiftgram — это приложение с открытым исходным кодом, которое уважает вашу конфиденциальность и не беспокоит вас рекламой. Подписываясь на Swiftgram Pro, вы получаете доступ к эксклюзивным функциям и поддерживаете независимого разработчика.";
+"PayWall.About.Title" = "О Nexgram Pro";
+"PayWall.About.Notice" = "Бесплатная версия Nexgram предлагает десятки функций и улучшений по сравнению с приложением Telegram. Новые функции и синхронизация Nexgram с ежемесячными обновлениями Telegram — это огромные усилия, требующие много времени и дорогой техники.\n\nNexgram — это приложение с открытым исходным кодом, которое уважает вашу конфиденциальность и не беспокоит вас рекламой. Подписываясь на Nexgram Pro, вы получаете доступ к эксклюзивным функциям и поддерживаете независимого разработчика.";
 /* DO NOT TRANSLATE */
 "PayWall.About.Signature" = "@Kylmakalle";
 /* DO NOT TRANSLATE */
@@ -249,8 +257,8 @@
 "PayWall.Privacy" = "Политика конфиденциальности";
 "PayWall.TermsURL" = "https://swiftgram.app/terms";
 "PayWall.PrivacyURL" = "https://swiftgram.app/privacy";
-"PayWall.Notice.Markdown" = "Подписываясь на Swiftgram Pro, вы соглашаетесь с [Условиями использования Swiftgram](%1$@) и [Политикой конфиденциальности](%2$@).";
-"PayWall.Notice.Raw" = "Подписываясь на Swiftgram Pro, вы соглашаетесь с Условиями использования и Политикой конфиденциальности Swiftgram.";
+"PayWall.Notice.Markdown" = "Подписываясь на Nexgram Pro, вы соглашаетесь с [Условиями использования Nexgram](%1$@) и [Политикой конфиденциальности](%2$@).";
+"PayWall.Notice.Raw" = "Подписываясь на Nexgram Pro, вы соглашаетесь с Условиями использования и Политикой конфиденциальности Nexgram.";
 
 "PayWall.Button.OpenPro" = "Pro функции";
 "PayWall.Button.Purchasing" = "Покупка...";
@@ -276,4 +284,108 @@
 "Settings.NY.Style.lightning" = "Молнии";
 "Settings.NY.Notice" = "Доступны только на ограниченное время!";
 "Settings.videoControlsInFooter" = "Кнопки видео снизу";
+"Nexgram.DeletedLog.ItemDeleted" = "Удалено";
 "Settings.HideAccountInNotifications" = "Скрыть аккаунт в уведомлениях";
+
+"Settings.Mod.LocalPremiumUI" = "Локальный Premium UI";
+"Settings.Mod.LocalPremiumUI.Notice" = "Скрывать предложения подписки Premium в списке чатов. Это не активирует Telegram Premium и не открывает серверные функции.";
+
+"Nexgram.LocalAppearance.Emoji" = "Выбрать локальный эмодзи-статус";
+"Nexgram.LocalAppearance.ResetEmoji" = "Убрать локальный эмодзи-статус";
+"Nexgram.LocalAppearance.ProfileColor" = "Локальный цвет профиля";
+"Nexgram.LocalAppearance.Notice" = "Видно только вам на этом устройстве. Статус Telegram Premium и профиль на сервере не меняются. После изменения настроек откройте чат заново.";
+"Nexgram.LocalAppearance.ResetColor" = "Использовать цвет профиля с сервера";
+"Nexgram.LocalAppearance.Color.red" = "Красный";
+"Nexgram.LocalAppearance.Color.orange" = "Оранжевый";
+"Nexgram.LocalAppearance.Color.violet" = "Фиолетовый";
+"Nexgram.LocalAppearance.Color.green" = "Зелёный";
+"Nexgram.LocalAppearance.Color.cyan" = "Бирюзовый";
+"Nexgram.LocalAppearance.Color.blue" = "Синий";
+"Nexgram.LocalAppearance.Color.pink" = "Розовый";
+"Nexgram.LocalAppearance.NameColor" = "Локальный цвет имени";
+"Nexgram.LocalAppearance.ResetNameColor" = "Использовать цвет имени с сервера";
+"Nexgram.Advanced.Title" = "Дополнительные функции";
+"Settings.ChatList.Lines" = "Строки в списке чатов";
+"Settings.ChatList.Lines.1" = "1 строка";
+"Settings.ChatList.Lines.2" = "2 строки";
+"Settings.ChatList.Lines.3" = "3 строки (по умолчанию)";
+"Settings.Mod.Header" = "Nexgram";
+"Settings.Mod.KeepDeleted" = "Сохранять удалённые сообщения";
+"Settings.Mod.KeepDeleted.Notice" = "Попытаться сохранить сообщения и медиа, которые другие удаляют у всех. Удаление истории и недоступные файлы могут не сохраняться.";
+"Settings.Mod.IgnoreProtected" = "Сохранение защищённых материалов";
+"Settings.Mod.IgnoreProtected.Notice" = "Попытаться разрешить сохранение, пересылку и копирование защищённых материалов. Работа зависит от типа содержимого и ограничений iOS.";
+"Settings.Mod.Ghost.Header" = "РЕЖИМ НЕВИДИМКИ";
+"Settings.Mod.Ghost.ReadReceipts" = "Скрывать отметку о прочтении";
+"Settings.Mod.Ghost.ReadReceipts.Notice" = "Не отправлять обычные отметки о прочтении. Счётчики на других устройствах могут не обновляться. Можно отправить отметку вручную через меню сообщения.";
+"Settings.Mod.Ghost.Typing" = "Скрывать набор текста";
+"Settings.Mod.Ghost.OnlineStatus" = "Скрывать статус в сети";
+"Settings.Mod.Ghost.Notice" = "Не отправлять обычные обновления статуса. Полная невидимость не гарантируется.";
+"Settings.Mod.StealthViewOnce" = "Скрытный просмотр одноразовых медиа";
+"Settings.Mod.StealthViewOnce.Notice" = "Попытаться не отправлять отметку о просмотре одноразового медиа. Сохранение и повторный просмотр не гарантируются.";
+"Settings.Mod.DeletedBadge" = "Метка удалённого сообщения";
+"Settings.Mod.DeletedBadge.Label" = "Текст метки";
+"Settings.Mod.DeletedBadge.Label.deleted" = "удалено";
+"Settings.Mod.DeletedBadge.Label.unsent" = "отменено";
+"Settings.Mod.DeletedBadge.Label.removed" = "убрано";
+"Settings.Mod.DeletedBadge.Label.voided" = "отозвано";
+"Settings.Mod.DeletedBadge.Color" = "Цвет метки";
+"Settings.Mod.DeletedBadge.Color.red" = "Красный";
+"Settings.Mod.DeletedBadge.Color.orange" = "Оранжевый";
+"Settings.Mod.DeletedBadge.Color.green" = "Зелёный";
+"Settings.Mod.DeletedBadge.Color.gray" = "Серый";
+"Settings.Mod.DeletedBadge.Color.none" = "Без цвета (цвет времени)";
+"Settings.Mod.EditHistory" = "Сохранять историю изменений";
+"Settings.Mod.EditHistory.Notice" = "Сохранять предыдущие версии сообщений, полученные при включённой настройке. Открыть историю можно через меню сообщения.";
+"Settings.Mod.BypassRestrictions" = "Ограничения только для iOS";
+"Settings.Mod.BypassRestrictions.Notice" = "Показывать содержимое, скрытое только в приложениях iOS. Общие ограничения Telegram сохраняются. Для применения может потребоваться открыть чат заново.";
+"Settings.Mod.HideSponsored" = "Скрывать рекламные сообщения";
+"Settings.Mod.HideSponsored.Notice" = "Не загружать и не показывать рекламные сообщения. Условия API Telegram требуют показывать рекламу, поэтому настройка выключена по умолчанию.";
+"Settings.Mod.Ghost.All" = "Режим невидимки";
+"Settings.Mod.Ghost.All.Notice" = "Включает или выключает настройки ниже вместе со скрытным просмотром историй.";
+"ContextMenu.EditHistory" = "История изменений";
+"EditHistory.Versions" = "Версий: %@";
+"EditHistory.Original" = "Исходное";
+"EditHistory.Edited" = "Изменено";
+"EditHistory.Current" = "Текущая версия";
+"EditHistory.NoText" = "(нет текста)";
+"ContextMenu.SendReadReceipt" = "Отметить прочитанным";
+"ContextMenu.SendReadReceipt.Done" = "Отметка о прочтении отправлена для этого чата.";
+"ContextMenu.MessageDetails" = "Сведения";
+"MessageDetails.MessageId" = "ID сообщения";
+"MessageDetails.ChatId" = "ID чата";
+"MessageDetails.AuthorId" = "ID автора";
+"MessageDetails.Sent" = "Отправлено";
+"MessageDetails.Edited" = "Изменено";
+"MessageDetails.SavedVersions" = "Сохранено версий";
+"MessageDetails.Deleted" = "Удалено";
+"MessageDetails.ForwardedDate" = "Первоначально отправлено";
+"MessageDetails.ForwardedFrom" = "ID источника пересылки";
+"MessageDetails.AlbumId" = "ID альбома";
+"Settings.Mod.HideBlocked" = "Скрывать заблокированных в группах";
+"Settings.Mod.HideBlocked.Notice" = "Не показывать сообщения заблокированных пользователей в группах и комментариях. В личных чатах история сохраняется. Откройте чат заново для применения.";
+"DeletedLog.Title" = "Журнал удалённых сообщений";
+"DeletedLog.Info" = "Локальные копии удалённых сообщений, новые — в начале списка. При очистке чата может сохраниться только текст и тип медиа, без файла; исходное сообщение может не открыться. В журнале не более 2000 записей.";
+"DeletedLog.Empty" = "Удалённых сообщений пока нет.";
+"DeletedLog.UnknownChat" = "Неизвестный чат";
+"DeletedLog.NoText" = "(нет текста)";
+"DeletedLog.Clear" = "Очистить журнал";
+"DeletedLog.Clear.Confirm" = "Очистить журнал? Сохранённые сообщения останутся в чатах.";
+"DeletedLog.Media.photo" = "Фото";
+"DeletedLog.Media.video" = "Видео";
+"DeletedLog.Media.round" = "Видеосообщение";
+"DeletedLog.Media.voice" = "Голосовое сообщение";
+"DeletedLog.Media.audio" = "Аудио";
+"DeletedLog.Media.gif" = "GIF";
+"DeletedLog.Media.sticker" = "Стикер";
+"DeletedLog.Media.file" = "Файл";
+"DeletedLog.Media.poll" = "Опрос";
+"DeletedLog.Media.location" = "Геопозиция";
+"DeletedLog.Media.contact" = "Контакт";
+
+"Nexgram.LocalPhone.Title" = "Локальный номер профиля";
+"Nexgram.LocalPhone.Notice" = "Отображается только на этом iPhone. Номер для входа и восстановления не меняется.";
+"Nexgram.LocalPhone.Server" = "Как в Telegram";
+"Nexgram.LocalPhone.Save" = "Сохранить +888";
+"Nexgram.LocalPhone.InvalidTitle" = "Неверный номер";
+"Nexgram.LocalPhone.Invalid" = "Введите номер целиком, начиная с +888; не более 15 цифр.";
+"Nexgram.LocalPhone.TapNotice" = "Этот номер виден только вам на этом iPhone.";

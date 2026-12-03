@@ -1,4 +1,5 @@
 import SGSimpleSettings // MARK: Swiftgram
+import SGStrings
 
 import Foundation
 import UIKit
@@ -1060,6 +1061,24 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
             }
             var items: [ContextMenuItem] = []
             if let id = id {
+                // The palette is local to this account and device, not the synced filter.
+                let lang = self.presentationData.strings.baseLanguageCode
+                let colors: [(String, Int32?)] = [
+                    ("Ayu.FolderColor.Default", nil),
+                    ("Ayu.FolderColor.Red", 0xe35b5b),
+                    ("Ayu.FolderColor.Orange", 0xd98432),
+                    ("Ayu.FolderColor.Green", 0x3eaa6c),
+                    ("Ayu.FolderColor.Blue", 0x438fd4),
+                    ("Ayu.FolderColor.Purple", 0x9a6cc8)
+                ]
+                for (name, color) in colors {
+                    items.append(.action(ContextMenuActionItem(text: i18n(name, lang), icon: { _ in nil }, action: { [weak self] c, _ in
+                        c?.dismiss(completion: { [weak self] in
+                            guard let self else { return }
+                            SGSimpleSettings.shared.setAyuFolderColor(accountId: self.context.account.peerId.toInt64(), folderId: id, color: color)
+                        })
+                    })))
+                }
                 items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.ChatList_EditFolder, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] c, f in

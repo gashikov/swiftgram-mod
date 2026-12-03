@@ -3,6 +3,7 @@ import Postbox
 import SwiftSignalKit
 internal import TelegramApi
 import MtProtoKit
+import SGSimpleSettings
 
 private enum EphemeralDeleteMessageRequest {
     case message(peer: Api.InputPeer, receiverId: Api.InputUser, id: Int32)
@@ -177,6 +178,9 @@ func _internal_clearHistoryInRangeInteractively(postbox: Postbox, peerId: PeerId
             cloudChatAddClearHistoryOperation(transaction: transaction, peerId: peerId, threadId: threadId, explicitTopMessageId: nil, minTimestamp: minTimestamp, maxTimestamp: maxTimestamp, type: CloudChatClearHistoryType(type))
             if type == .scheduledMessages {
             } else {
+                if SGSimpleSettings.shared.keepDeletedMessages {
+                    sgSnapshotBeforeExplicitHistoryClear(transaction: transaction, peerId: peerId, threadId: threadId, minTimestamp: minTimestamp, maxTimestamp: maxTimestamp)
+                }
                 _internal_clearHistoryInRange(transaction: transaction, mediaBox: postbox.mediaBox, peerId: peerId, threadId: threadId, minTimestamp: minTimestamp, maxTimestamp: maxTimestamp, namespaces: .not(Namespaces.Message.allNonRegular))
             }
         } else if peerId.namespace == Namespaces.Peer.SecretChat {
@@ -216,9 +220,15 @@ func _internal_clearHistoryInteractively(postbox: Postbox, peerId: PeerId, threa
                     topIndex = topMessage.index
                 }
             
+                if SGSimpleSettings.shared.keepDeletedMessages {
+                    sgSnapshotBeforeExplicitHistoryClear(transaction: transaction, peerId: peerId, threadId: threadId, minTimestamp: nil, maxTimestamp: nil)
+                }
                 _internal_clearHistory(transaction: transaction, mediaBox: postbox.mediaBox, peerId: peerId, threadId: threadId, namespaces: .not(Namespaces.Message.allNonRegular))
                 if let cachedData = transaction.getPeerCachedData(peerId: peerId) as? CachedChannelData, let migrationReference = cachedData.migrationReference {
                     cloudChatAddClearHistoryOperation(transaction: transaction, peerId: migrationReference.maxMessageId.peerId, threadId: threadId, explicitTopMessageId: MessageId(peerId: migrationReference.maxMessageId.peerId, namespace: migrationReference.maxMessageId.namespace, id: migrationReference.maxMessageId.id + 1), minTimestamp: nil, maxTimestamp: nil, type: CloudChatClearHistoryType(type))
+                    if SGSimpleSettings.shared.keepDeletedMessages {
+                        sgSnapshotBeforeExplicitHistoryClear(transaction: transaction, peerId: migrationReference.maxMessageId.peerId, threadId: threadId, minTimestamp: nil, maxTimestamp: nil)
+                    }
                     _internal_clearHistory(transaction: transaction, mediaBox: postbox.mediaBox, peerId: migrationReference.maxMessageId.peerId, threadId: threadId, namespaces: .all)
                 }
                 if let topIndex = topIndex {

@@ -925,6 +925,65 @@ struct Static_AvatarsWidget: Widget {
     }
 }
 
+// Two independent, local-only WidgetKit surfaces. They do not read accounts,
+// request network data, or expose message contents.
+@available(iOSApplicationExtension 14.0, iOS 14.0, *)
+private struct NexgramTimeEntry: TimelineEntry {
+    let date: Date
+}
+
+@available(iOSApplicationExtension 14.0, iOS 14.0, *)
+private struct NexgramTimeProvider: TimelineProvider {
+    func placeholder(in context: Context) -> NexgramTimeEntry { NexgramTimeEntry(date: Date()) }
+    func getSnapshot(in context: Context, completion: @escaping (NexgramTimeEntry) -> Void) {
+        completion(NexgramTimeEntry(date: Date()))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<NexgramTimeEntry>) -> Void) {
+        let now = Date()
+        // WidgetKit controls refreshes and may delay them, particularly for clocks.
+        let next = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
+        completion(Timeline(entries: [NexgramTimeEntry(date: now)], policy: .after(next)))
+    }
+}
+
+@available(iOSApplicationExtension 14.0, iOS 14.0, *)
+private struct NexgramClockWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "NexgramLocalClock", provider: NexgramTimeProvider()) { entry in
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Nexgram").font(.headline)
+                Text(entry.date, style: .time).font(.system(size: 30, weight: .bold))
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding()
+            .widgetBackground(Color(red: 42.0 / 255.0, green: 171.0 / 255.0, blue: 238.0 / 255.0))
+        }
+        .configurationDisplayName(Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Nexgram · часы" : "Nexgram · clock")
+        .description(Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Локальное время; обновление зависит от iOS." : "Local time; refresh is controlled by iOS.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+@available(iOSApplicationExtension 14.0, iOS 14.0, *)
+private struct NexgramDateWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "NexgramLocalDate", provider: NexgramTimeProvider()) { entry in
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Nexgram").font(.headline)
+                Text(entry.date, style: .date).font(.title2).bold()
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding()
+            .widgetBackground(Color(red: 42.0 / 255.0, green: 171.0 / 255.0, blue: 238.0 / 255.0))
+        }
+        .configurationDisplayName(Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Nexgram · дата" : "Nexgram · date")
+        .description(Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Дата устройства без доступа к чатам." : "Device date without access to chats.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
 @main
 struct AllWidgetsEntryPoint {
     static func main() {
@@ -941,6 +1000,8 @@ struct AllWidgets: WidgetBundle {
    var body: some Widget {
         Static_Widget()
         Static_AvatarsWidget()
+        NexgramClockWidget()
+        NexgramDateWidget()
    }
 }
 

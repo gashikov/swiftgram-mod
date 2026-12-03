@@ -1917,6 +1917,22 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         if isEphemeralBroadcastMessage {
             hasAvatar = false
         }
+
+        // Only the account's actual, non-forwarded messages may receive a local override.
+        // Existing visible rows are re-laid out when the chat is reopened.
+        let localOwnAuthor = SGSimpleSettings.shared.newLocalPremiumUI
+            && firstMessage.author?.id == item.context.account.peerId
+            && effectiveAuthor?.id == item.context.account.peerId
+            && firstMessage.forwardInfo == nil
+            && firstMessage.adAttribute == nil
+            && !isPreview
+        let localAccountId = item.context.account.peerId.toInt64()
+        let localNameColor = localOwnAuthor ? SGSimpleSettings.shared.localNameColor(accountId: localAccountId).map { PeerNameColor(rawValue: $0) } : nil
+        let localEmojiId = localOwnAuthor ? SGSimpleSettings.shared.localEmojiStatus(accountId: localAccountId) : nil
+        if localOwnAuthor && (localNameColor != nil || localEmojiId != nil) && chatLocationPeerId.isGroupOrChannel && !mergedTop.merged {
+            displayAuthorInfo = true
+            ignoreNameHiding = true
+        }
         
         var isInstantVideo = false
         if let forwardInfo = item.content.firstMessage.forwardInfo, forwardInfo.source == nil, forwardInfo.author?.id.namespace == Namespaces.Peer.CloudUser {
@@ -2548,7 +2564,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 nameColors = item.context.peerNameColors.get(.blue, dark: item.presentationData.theme.theme.overallDarkAppearance)
             }
             let color: UIColor
-            if incoming {
+            if let localNameColor {
+                color = item.context.peerNameColors.get(localNameColor, dark: item.presentationData.theme.theme.overallDarkAppearance).main
+            } else if incoming {
                 color = nameColors.main
             } else {
                 color = item.presentationData.theme.theme.chat.message.outgoing.accentTextColor
@@ -2584,7 +2602,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     nameColors = item.context.peerNameColors.get(.blue, dark: item.presentationData.theme.theme.overallDarkAppearance)
                 }
                 let color: UIColor
-                if incoming {
+                if let localNameColor {
+                    color = item.context.peerNameColors.get(localNameColor, dark: item.presentationData.theme.theme.overallDarkAppearance).main
+                } else if incoming {
                     color = nameColors.main
                 } else {
                     color = item.presentationData.theme.theme.chat.message.outgoing.accentTextColor
@@ -2599,6 +2619,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     currentCredibilityIcon = (.text(color: incoming ? item.presentationData.theme.theme.chat.message.incoming.scamColor : item.presentationData.theme.theme.chat.message.outgoing.scamColor, string: item.presentationData.strings.Message_ScamAccount.uppercased()), nil)
                 } else if effectiveAuthor.isFake {
                     currentCredibilityIcon = (.text(color: incoming ? item.presentationData.theme.theme.chat.message.incoming.scamColor : item.presentationData.theme.theme.chat.message.outgoing.scamColor, string: item.presentationData.strings.Message_FakeAccount.uppercased()), nil)
+                } else if let localEmojiId {
+                    currentCredibilityIcon = (.animation(content: .customEmoji(fileId: localEmojiId), size: CGSize(width: 20.0, height: 20.0), placeholderColor: incoming ? item.presentationData.theme.theme.chat.message.incoming.mediaPlaceholderColor : item.presentationData.theme.theme.chat.message.outgoing.mediaPlaceholderColor, themeColor: color.withMultipliedAlpha(0.4), loopMode: .count(2)), nil)
                 } else if let emojiStatus = effectiveAuthor.emojiStatus {
                     currentCredibilityIcon = (.animation(content: .customEmoji(fileId: emojiStatus.fileId), size: CGSize(width: 20.0, height: 20.0), placeholderColor: incoming ? item.presentationData.theme.theme.chat.message.incoming.mediaPlaceholderColor : item.presentationData.theme.theme.chat.message.outgoing.mediaPlaceholderColor, themeColor: color.withMultipliedAlpha(0.4), loopMode: .count(2)), emojiStatus.color.flatMap { UIColor(rgb: UInt32(bitPattern: $0)) })
                 } else if effectiveAuthor.isVerified {
