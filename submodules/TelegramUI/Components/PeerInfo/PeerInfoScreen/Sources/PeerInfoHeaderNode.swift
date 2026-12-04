@@ -764,7 +764,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             
             hasCoverColor = true
         } else if let profileColor = effectiveProfileColor {
-            let backgroundColors = localColor != nil ? self.context.peerNameColors.get(profileColor, dark: presentationData.theme.overallDarkAppearance) : self.context.peerNameColors.getProfile(profileColor, dark: presentationData.theme.overallDarkAppearance)
+            let backgroundColors = self.context.peerNameColors.getProfile(profileColor, dark: presentationData.theme.overallDarkAppearance)
             regularNavigationContentsSecondaryColor = UIColor(white: 1.0, alpha: 0.6).blitOver(backgroundColors.main.withMultiplied(hue: 1.0, saturation: 2.2, brightness: 1.5), alpha: 1.0)
             
             let baseButtonBackgroundColor: UIColor
@@ -958,7 +958,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             } else if let profileColor = effectiveProfileColor {
                 ratingBackgroundColor = UIColor(white: 1.0, alpha: 1.0).mixedWith(presentationData.theme.list.itemCheckColors.fillColor, alpha: effectiveTransitionFraction)
                 
-                let backgroundColors = localColor != nil ? self.context.peerNameColors.get(profileColor, dark: presentationData.theme.overallDarkAppearance) : self.context.peerNameColors.getProfile(profileColor, dark: presentationData.theme.overallDarkAppearance)
+                let backgroundColors = self.context.peerNameColors.getProfile(profileColor, dark: presentationData.theme.overallDarkAppearance)
                 
                 let innerColor = backgroundColors.main
                 let outerColor = backgroundColors.secondary ?? backgroundColors.main

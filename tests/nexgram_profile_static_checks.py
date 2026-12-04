@@ -101,3 +101,8 @@ offline = read("submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramOffl
 assert "case .nexgramStatistics:" in panes and "NexgramStatisticsPaneNode(context: context)" in panes
 assert "NexgramStatisticsChart" in stats_pane and "selector.addTarget" in stats_pane
 assert "data.write(to: url, options: .atomic)" in offline and "nexgramRestoreOfflineGiftMedia" in offline
+
+# Local profile colors are profile palette identifiers, not reply-color IDs.
+header = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift").read_text()
+assert "localColor != nil ? self.context.peerNameColors.get(profileColor" not in header
+assert "self.context.peerNameColors.getProfile(profileColor, dark: presentationData.theme.overallDarkAppearance)" in header
