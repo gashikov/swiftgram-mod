@@ -270,39 +270,7 @@ extension PeerInfoScreenNode {
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return
             }
-            let context = self.context
-            guard SGSimpleSettings.shared.newLocalPremiumUI && self.peerId == context.account.peerId else {
-                push(usernameSetupController(context: self.context))
-                break
-            }
-            let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-            let menu = UIAlertController(title: russian ? "Имя пользователя" : "Username", message: nil, preferredStyle: .actionSheet)
-            menu.addAction(UIAlertAction(title: russian ? "Изменить юзернейм" : "Change username", style: .default, handler: { _ in
-                push(usernameSetupController(context: context))
-            }))
-            menu.addAction(UIAlertAction(title: russian ? "Добавить коллекционный юзернейм" : "Add collectible username", style: .default, handler: { [weak controller] _ in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    guard let controller else { return }
-                    let input = UIAlertController(title: russian ? "Добавить юзернейм" : "Add username", message: russian ? "Локальный предпросмотр не подтверждает владение." : "A local preview does not establish ownership.", preferredStyle: .alert)
-                    input.addTextField { $0.placeholder = "@username"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
-                    input.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
-                    input.addAction(UIAlertAction(title: russian ? "Добавить" : "Add", style: .default, handler: { [weak input, weak controller] _ in
-                        let value = input?.textFields?.first?.text ?? ""
-                        if !SGSimpleSettings.shared.addNexgramLocalUsername(value, accountId: context.account.peerId.toInt64()) {
-                            let error = UIAlertController(title: nil, message: russian ? "Неверное имя или достигнут лимит." : "Invalid username or limit reached.", preferredStyle: .alert)
-                            error.addAction(UIAlertAction(title: "OK", style: .default))
-                            controller?.present(error, animated: true)
-                        }
-                    }))
-                    controller.present(input, animated: true)
-                }
-            }))
-            menu.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
-            if let popover = menu.popoverPresentationController {
-                popover.sourceView = controller.view
-                popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1.0, height: 1.0)
-            }
-            controller.present(menu, animated: true)
+            push(usernameSetupController(context: self.context))
         case .addAccount:
             let _ = (activeAccountsAndPeers(context: context)
             |> take(1)
