@@ -43,6 +43,12 @@ assert "guard pinnedCount < nexgramLocalPinnedGiftsLimit" in gifts
 assert "nexgramReadLocalGiftStore" in gifts and "getOrderedListItems" in gifts
 assert "getOrderedListItemIds" in gifts and "SGSimpleSettings.shared.setNexgramLocalGiftsData" in gifts
 assert "transaction.removeOrderedItemListItem" not in gifts
+gifts_list = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode/Sources/GiftsListView.swift")
+assert "self.localGifts = gifts" in gifts_list
+assert 'record.visibleInProfile ? "" : (russian ? "Скрыт" : "Hidden")' in gifts_list
+assert "localGiftsClearButton" not in gifts_list
+assert "interaction.openSettings(.username)" in profile
+assert "for (index, username) in usernames.enumerated()" in profile
 native_gift = read("submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewScreen.swift")
 assert "case localGift(StarGift.UniqueGift)" in native_gift
 assert "subject: .localGift(record.gift)" in native_gift
@@ -56,11 +62,13 @@ assert "decodeTinyThumbnail(data: data)" in qr
 assert "let png = image.pngData()" in qr
 assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in qr
 assert "CIDetectorTypeQRCode" in qr and "decoded.contains(expected)" in qr
-assert "for record in self.previewGifts.filter({ $0.pinned })" in qr
+assert "self.previewGifts.filter({ $0.pinned && $0.visibleInProfile })" in qr
+assert "insertSubview(imageView, belowSubview: self.codeBackgroundNode.view)" in qr
 assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
 assert "!peerInfoIsCopyProtected(data: data" in export
+assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' in export
 assert 'qrCode(string: "https://t.me/" + username' in export
 assert "let username = peer.addressName" in export
 assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in export
