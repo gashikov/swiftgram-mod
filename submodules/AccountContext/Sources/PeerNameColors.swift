@@ -162,11 +162,6 @@ public class PeerNameColors: Equatable {
     }
     
     public func getProfile(_ color: PeerNameColor, dark: Bool = false, subject: Subject = .background) -> Colors {
-        // This identifier is created only by the local appearance editor.
-        // It represents the color itself, not a missing/zero-valued setting.
-        if color.rawValue == SGSimpleSettings.nexgramBlackProfileColor {
-            return Colors(main: UIColor(rgb: 0x000000))
-        }
         switch subject {
         case .background:
             if dark, let colors = self.profileDarkColors[color.rawValue] {

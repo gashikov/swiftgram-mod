@@ -134,8 +134,9 @@ settings = Path("Swiftgram/SGSimpleSettings/Sources/SimpleSettings.swift").read_
 appearance = Path("submodules/TelegramUI/Components/Settings/PeerNameColorScreen/Sources/UserApperanceScreen.swift").read_text()
 palette = Path("submodules/AccountContext/Sources/PeerNameColors.swift").read_text()
 assert "nexgramBlackProfileColor: Int32 = Int32.max" in settings
-assert "UIColor(rgb: 0x000000)" in palette and "nexgramBlackProfileColor" in palette
-assert "Чёрный #000000" in appearance and "setLocalProfileColor(resolvedState.profileColor?.rawValue" in appearance
+assert "nexgramBlackProfileColor" not in palette
+assert "nexgramBlackProfileColor" not in appearance and "setLocalProfileColor(resolvedState.profileColor?.rawValue" in appearance
+assert "rawValue != Self.nexgramBlackProfileColor" in settings
 
 assert "!self.temporary || self.token != nil" in qr
 

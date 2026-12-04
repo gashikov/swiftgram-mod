@@ -758,7 +758,9 @@ public class SGSimpleSettings {
 
     public func localProfileColor(accountId: Int64) -> Int32? {
         let value = UserDefaults.standard.object(forKey: localAppearanceKey("profileColor", accountId: accountId)) as? NSNumber
-        return value?.int32Value
+        // Ignore the retired synthetic black ID; do not erase existing stored data.
+        guard let rawValue = value?.int32Value, rawValue != Self.nexgramBlackProfileColor else { return nil }
+        return rawValue
     }
 
     public func setLocalProfileColor(_ value: Int32?, accountId: Int64) {
