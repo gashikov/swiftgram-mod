@@ -1,0 +1,40 @@
+import Foundation
+public enum NoError: Error {}
+public protocol Disposable { func dispose() }
+public struct EmptyDisposableType: Disposable { public func dispose() {} }
+public let EmptyDisposable: Disposable = EmptyDisposableType()
+public final class ActionDisposable: Disposable {
+    private let action: () -> Void
+    public init(_ action: @escaping () -> Void) { self.action = action }
+    public func dispose() { action() }
+}
+public final class MetaDisposable: Disposable {
+    public init() {}
+    public func set(_ value: Disposable?) {}
+    public func dispose() {}
+}
+public final class Subscriber<T, E: Error> {
+    let next: (T) -> Void
+    let completed: () -> Void
+    init(next: @escaping (T) -> Void, completed: @escaping () -> Void) { self.next = next; self.completed = completed }
+    public func putNext(_ value: T) { next(value) }
+    public func putCompletion() { completed() }
+}
+public final class Signal<T, E: Error> {
+    private let generator: (Subscriber<T,E>) -> Disposable
+    public init(_ generator: @escaping (Subscriber<T,E>) -> Disposable) { self.generator = generator }
+    public func start(next: @escaping (T) -> Void = { _ in }, completed: @escaping () -> Void = {}) -> Disposable {
+        return generator(Subscriber(next: next, completed: completed))
+    }
+    public func startStandalone(next: @escaping (T) -> Void = { _ in }) -> Disposable { return start(next: next) }
+    public static func single(_ value: T) -> Signal<T,E> { return Signal { subscriber in subscriber.putNext(value); subscriber.putCompletion(); return EmptyDisposable } }
+    public static func complete() -> Signal<T,E> { return Signal { subscriber in subscriber.putCompletion(); return EmptyDisposable } }
+}
+precedencegroup PipeRight { associativity: left higherThan: DefaultPrecedence }
+infix operator |> : PipeRight
+public func |> <T, U>(value: T, function: (T) -> U) -> U { function(value) }
+public func map<A,B,E>(_ f: @escaping (A) -> B) -> (Signal<A,E>) -> Signal<B,E> { { source in Signal<B,E> { out in source.start(next: { out.putNext(f($0)) }, completed: { out.putCompletion() }) } } }
+public func mapToSignal<A,B,E>(_ f: @escaping (A) -> Signal<B,E>) -> (Signal<A,E>) -> Signal<B,E> { { source in Signal<B,E> { out in source.start(next: { value in let _ = f(value).start(next: { out.putNext($0) }, completed: { out.putCompletion() }) }) } } }
+public func `catch`<T,E,F>(_ f: @escaping (E) -> Signal<T,F>) -> (Signal<T,E>) -> Signal<T,F> { { source in Signal<T,F> { out in source.start(next: { out.putNext($0) }, completed: { out.putCompletion() }) } } }
+public func distinctUntilChanged<T: Equatable, E>(_ signal: Signal<T,E>) -> Signal<T,E> { signal }
+public func ignoreValues<T,E>(_ source: Signal<T,E>) -> Signal<Never,E> { Signal<Never,E> { out in source.start(completed: { out.putCompletion() }) } }

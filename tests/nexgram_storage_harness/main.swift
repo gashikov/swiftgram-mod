@@ -3,9 +3,17 @@ import Postbox
 import SwiftSignalKit
 import SGSimpleSettings
 public enum StarGift {
+    case unique(UniqueGift)
     public struct UniqueGift: Codable, Equatable { public let slug: String; public let title: String; public let number: Int; public init(_ slug: String, _ number: Int) { self.slug = slug; self.title = "Gift"; self.number = number } }
 }
-public struct PeerId { let value: Int64; public func toInt64() -> Int64 { value } }
+public final class TelegramMediaAction: Media {
+    public enum Action {
+        case starGiftUnique(StarGift, Bool, Bool, Bool, Int?, Int?, Bool, Bool, Int?, Int?, Int?, Int?, Int?, Int?, Int?, Bool, Bool, Int?, Bool, String?, Int?, Bool)
+        case other
+    }
+    public let action: Action
+    init(_ action: Action) { self.action = action }
+}
 public final class Account { public let peerId: PeerId; public let postbox = Postbox(); init(_ id: Int64) { peerId = PeerId(value: id) } }
 enum FetchError: Error { case failure }
 func _internal_getUniqueStarGift(account: Account, slug: String) -> Signal<StarGift.UniqueGift, FetchError> { .complete() }
@@ -68,3 +76,15 @@ var limitedRecords: [NexgramLocalGift] = []
 let _ = nexgramLocalGifts(account: limited).start(next: { limitedRecords = $0 })
 precondition(limitedRecords.count == 7 && limitedRecords.first?.gift.slug == "Duck-7" && limitedRecords.first?.addedAt == 7 && limitedRecords.first?.pinned == true)
 print("Additional harness checks passed: failed migration, corrupt envelope, pin limit and upsert metadata.")
+
+let cachedAccount = Account(782)
+let knownGift = StarGift.UniqueGift("CachedDuck-12", 12)
+let knownAction = TelegramMediaAction(.starGiftUnique(.unique(knownGift), false, false, false, nil, nil, false, false, nil, nil, nil, nil, nil, nil, nil, false, false, nil, false, nil, nil, false))
+cachedAccount.postbox.tx.messages[PeerId(value: 44)] = [Message(media: [knownAction])]
+var knownResult: NexgramLocalGiftSaveResult?
+let _ = nexgramFetchAndSaveLocalGift(account: cachedAccount, input: "https://t.me/nft/CachedDuck-12").start(next: { knownResult = $0 })
+if case .saved? = knownResult {} else { preconditionFailure("cached exact gift not saved") }
+var missingResult: NexgramLocalGiftSaveResult?
+let _ = nexgramFetchAndSaveLocalGift(account: cachedAccount, input: "https://t.me/nft/CachedDuck-13").start(next: { missingResult = $0 })
+if case .fetchFailed? = missingResult {} else { preconditionFailure("uncached instance must not be invented") }
+print("Offline gift lookup harness passed: exact cached slug saves, uncached slug fails; Postbox is mocked.")
