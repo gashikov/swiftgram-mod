@@ -865,6 +865,9 @@ private func privacyAndSecurityControllerEntries(
     entries.append(.ghostSwitch(39, i18n("Settings.Mod.Ghost.Typing", lang), ghost.ghostTyping))
     entries.append(.ghostSwitch(40, i18n("Settings.Mod.Ghost.OnlineStatus", lang), ghost.ghostOnlineStatus))
     entries.append(.ghostInfo(41, i18n("Settings.Mod.Ghost.Notice", lang)))
+    // Keep the local-preview switch reachable without a separate mod settings screen.
+    entries.append(.ghostSwitch(42, i18n("Settings.Mod.LocalPremiumUI", lang), ghost.newLocalPremiumUI))
+    entries.append(.ghostInfo(43, i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
     return entries
 }
 
@@ -1613,6 +1616,7 @@ public func privacyAndSecurityController(
         case 37: ghost.ghostReadReceipts = value
         case 39: ghost.ghostTyping = value
         case 40: ghost.ghostOnlineStatus = value
+        case 42: ghost.newLocalPremiumUI = value
         default: return
         }
         ghost.synchronizeShared()
