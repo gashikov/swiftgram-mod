@@ -128,3 +128,10 @@ assert 'presentingController.push(profile)' in gift_screen
 
 assert "CIDetectorTypeQRCode" in qr and "copyNode.expectedCodeLink" in qr
 assert "card.minX - 4.0 - iconSize" in qr and "card.maxX + 4.0" in qr
+
+settings = Path("Swiftgram/SGSimpleSettings/Sources/SimpleSettings.swift").read_text()
+appearance = Path("submodules/TelegramUI/Components/Settings/PeerNameColorScreen/Sources/UserApperanceScreen.swift").read_text()
+palette = Path("submodules/AccountContext/Sources/PeerNameColors.swift").read_text()
+assert "nexgramBlackProfileColor: Int32 = Int32.max" in settings
+assert "UIColor(rgb: 0x000000)" in palette and "nexgramBlackProfileColor" in palette
+assert "Чёрный #000000" in appearance and "setLocalProfileColor(resolvedState.profileColor?.rawValue" in appearance

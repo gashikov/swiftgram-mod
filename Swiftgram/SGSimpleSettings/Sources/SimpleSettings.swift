@@ -5,6 +5,9 @@ import SGLogging
 let APP_GROUP_IDENTIFIER = sgAppGroupIdentifier()
 
 public class SGSimpleSettings {
+    /// Reserved local-only profile palette identifier, not a Telegram color ID.
+    /// In particular, zero remains a valid stored value and never means unset.
+    public static let nexgramBlackProfileColor: Int32 = Int32.max
     
     public static let shared = SGSimpleSettings()
     
