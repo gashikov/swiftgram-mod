@@ -270,6 +270,7 @@ extension PeerInfoScreenNode {
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return
             }
+            let context = self.context
             guard SGSimpleSettings.shared.newLocalPremiumUI && self.peerId == context.account.peerId else {
                 push(usernameSetupController(context: self.context))
                 break
