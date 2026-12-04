@@ -1975,7 +1975,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         } else {
             codeLink = ""
         }
-        if let threadId = threadId {
+        if let threadId = threadId, threadId != 0 {
             codeLink += "/\(threadId)"
         }
         
@@ -2076,7 +2076,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
             imageView.isUserInteractionEnabled = false
-            imageView.alpha = 0.12
+            imageView.alpha = 0.65
             if let data = mediaFile?.immediateThumbnailData, let decoded = decodeTinyThumbnail(data: data), let image = UIImage(data: decoded) {
                 imageView.image = image
             } else if #available(iOS 13.0, *) {
@@ -2207,6 +2207,8 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     }
     
     func generateImage(completion: @escaping (UIImage?) -> Void) {
+        // Never substitute a phone link when the private contact token is pending.
+        guard !self.temporary || self.token != nil else { completion(nil); return }
         guard let (theme, wallpaper, isDarkAppearance, selectedEmoticon) = self.currentParams else {
             completion(nil)
             return
@@ -2238,6 +2240,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         self.addSubnode(copyNode)
         
         let _ = (copyNode.isReady
+        |> filter { $0 }
         |> take(1)
         |> deliverOnMainQueue).startStandalone(next: { [weak copyNode] _ in
             Queue.mainQueue().after(0.1) {

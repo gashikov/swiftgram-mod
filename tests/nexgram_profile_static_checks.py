@@ -80,7 +80,7 @@ assert "$0.pinnedToTop && $0.savedToProfile" in qr
 assert "self?.openServerGift(gift)" in qr
 assert "self.previewGiftHitViews[index].frame = view.frame" in qr
 assert "insertSubview(imageView, belowSubview: self.codeBackgroundNode.view)" in qr
-assert "imageView.alpha = 0.12" in qr
+assert "imageView.alpha = 0.65" in qr
 assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
@@ -135,3 +135,5 @@ palette = Path("submodules/AccountContext/Sources/PeerNameColors.swift").read_te
 assert "nexgramBlackProfileColor: Int32 = Int32.max" in settings
 assert "UIColor(rgb: 0x000000)" in palette and "nexgramBlackProfileColor" in palette
 assert "Чёрный #000000" in appearance and "setLocalProfileColor(resolvedState.profileColor?.rawValue" in appearance
+
+assert "!self.temporary || self.token != nil" in qr
