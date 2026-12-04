@@ -48,7 +48,6 @@ final class GiftsListView: UIView {
     private let localGiftsTitle = UILabel()
     private let localGiftsAddButton = UIButton(type: .system)
     private let localGiftsCatalogButton = UIButton(type: .system)
-    private let localGiftsClearButton = UIButton(type: .system)
         
     weak var parentController: ViewController?
         
@@ -163,10 +162,8 @@ final class GiftsListView: UIView {
         self.addSubview(self.localGiftsTitle)
         self.addSubview(self.localGiftsAddButton)
         self.addSubview(self.localGiftsCatalogButton)
-        self.addSubview(self.localGiftsClearButton)
         self.localGiftsAddButton.addTarget(self, action: #selector(self.addLocalGiftPressed), for: .touchUpInside)
         self.localGiftsCatalogButton.addTarget(self, action: #selector(self.localGiftCatalogPressed), for: .touchUpInside)
-        self.localGiftsClearButton.addTarget(self, action: #selector(self.clearLocalGiftsPressed), for: .touchUpInside)
         if peerId == context.account.peerId && !canSelect && profileGifts.collectionId == nil {
             self.localGiftsDisposable = (nexgramLocalGifts(account: context.account)
             |> deliverOnMainQueue).start(next: { [weak self] gifts in
@@ -339,22 +336,6 @@ final class GiftsListView: UIView {
         controller.present(UINavigationController(rootViewController: catalogue), animated: true)
     }
 
-    @objc private func clearLocalGiftsPressed() {
-        guard let controller = self.parentController else { return }
-        let code = self.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased()
-        let russian = code == "ru" || code.hasPrefix("ru-")
-        let alert = UIAlertController(title: russian ? "Очистить подарки?" : "Clear gifts?", message: russian ? "Будут удалены записи коллекции. Подарки Telegram не изменятся." : "Collection entries will be removed. Telegram gifts will not change.", preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
-        alert.addAction(UIAlertAction(title: russian ? "Очистить" : "Clear", style: .destructive, handler: { [weak self] _ in
-            guard let self else { return }
-            self.localGiftFetchDisposable.set(nil)
-            self.localGiftsAddButton.isEnabled = true
-            SGSimpleSettings.shared.setLocalGiftStatusData(nil, accountId: self.context.account.peerId.toInt64())
-            let _ = nexgramClearLocalGifts(account: self.context.account).start()
-        }))
-        controller.present(alert, animated: true)
-    }
-        
     func item(at point: CGPoint) -> (AnyHashable, ComponentView<Empty>)? {
         for (id, visibleItem) in self.starsItems {
             if let view = visibleItem.1.view, view.frame.contains(point), let reference = visibleItem.0, self.isCollection || self.pinnedReferences.contains(reference) {
@@ -1155,7 +1136,6 @@ final class GiftsListView: UIView {
         let showAdd = showLocal && SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: self.context.account.peerId.toInt64())
         self.localGiftsAddButton.isHidden = !showAdd
         self.localGiftsCatalogButton.isHidden = !showAdd
-        self.localGiftsClearButton.isHidden = !showLocal || self.localGifts.isEmpty
         var validLocalSlugs = Set<String>()
         if showLocal {
             let code = presentationData.strings.baseLanguageCode.lowercased()
@@ -1165,22 +1145,18 @@ final class GiftsListView: UIView {
             self.localGiftsTitle.text = russian ? "Коллекция" : "Collection"
             self.localGiftsAddButton.setTitle(russian ? "+ Добавить" : "+ Add", for: .normal)
             self.localGiftsCatalogButton.setTitle(russian ? "Каталог и поиск" : "Browse catalogue", for: .normal)
-            self.localGiftsClearButton.setTitle(russian ? "Очистить" : "Clear", for: .normal)
             self.localGiftsAddButton.titleLabel?.font = Font.medium(15.0)
             self.localGiftsCatalogButton.titleLabel?.font = Font.medium(15.0)
-            self.localGiftsClearButton.titleLabel?.font = Font.regular(14.0)
             self.localGiftsAddButton.tintColor = presentationData.theme.list.itemAccentColor
             self.localGiftsCatalogButton.tintColor = presentationData.theme.list.itemAccentColor
-            self.localGiftsClearButton.tintColor = presentationData.theme.list.itemAccentColor
             let sectionX = params.sideInset + 16.0
             let sectionWidth = max(0.0, size.width - sectionX * 2.0)
             contentHeight = max(contentHeight, topInset + 8.0) + 16.0
             self.localGiftsTitle.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 42.0)
             contentHeight += 46.0
-            self.localGiftsAddButton.frame = CGRect(x: sectionX, y: contentHeight, width: max(0.0, sectionWidth - 92.0), height: 44.0)
+            self.localGiftsAddButton.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 44.0)
             self.localGiftsAddButton.contentHorizontalAlignment = .left
-            self.localGiftsClearButton.frame = CGRect(x: sectionX + max(0.0, sectionWidth - 88.0), y: contentHeight, width: min(88.0, sectionWidth), height: 44.0)
-            if showAdd || !self.localGifts.isEmpty { contentHeight += 44.0 }
+            if showAdd { contentHeight += 44.0 }
             if showAdd {
                 self.localGiftsCatalogButton.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 44.0)
                 self.localGiftsCatalogButton.contentHorizontalAlignment = .left
