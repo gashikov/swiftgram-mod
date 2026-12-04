@@ -728,6 +728,128 @@ private final class GiftViewSheetContent: CombinedComponent {
             self.giftVariantsDisposable.dispose()
         }
 
+        private func showLocalUnavailable(on controller: ViewController, transfer: Bool) {
+            let data = self.context.sharedContext.currentPresentationData.with { $0 }
+            let russian = data.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+            let text = transfer ? (russian ? "Передача недоступна" : "Transfer unavailable") : (russian ? "Продажа недоступна" : "Sale unavailable")
+            controller.present(textAlertController(context: self.context, title: nil, text: text, actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), in: .window(.root))
+        }
+
+        func isLocalGiftWorn(_ gift: StarGift.UniqueGift) -> Bool {
+            guard let data = SGSimpleSettings.shared.localGiftStatusData(accountId: self.context.account.peerId.toInt64()),
+                  let status = try? JSONDecoder().decode(PeerEmojiStatus.self, from: data),
+                  case let .starGift(_, _, _, slug, _, _, _, _, _) = status.content else { return false }
+            return slug.lowercased() == gift.slug.lowercased()
+        }
+
+        private func wearLocalGift(_ gift: StarGift.UniqueGift) {
+            var model: TelegramMediaFile?
+            var pattern: TelegramMediaFile?
+            var colors: (Int32, Int32, Int32, Int32)?
+            for attribute in gift.attributes {
+                switch attribute {
+                case let .model(_, file, _, _): model = file
+                case let .pattern(_, file, _): pattern = file
+                case let .backdrop(_, _, inner, outer, patternColor, textColor, _): colors = (inner, outer, patternColor, textColor)
+                case .originalInfo: break
+                }
+            }
+            guard let model, let pattern, let colors else {
+                if let controller = self.getController() {
+                    let data = self.context.sharedContext.currentPresentationData.with { $0 }
+                    let russian = data.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                    controller.present(textAlertController(context: self.context, title: nil, text: russian ? "Атрибуты оформления недоступны." : "Appearance attributes are unavailable.", actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), in: .window(.root))
+                }
+                return
+            }
+            let status = PeerEmojiStatus(content: .starGift(id: gift.id, fileId: model.fileId.id, title: gift.title, slug: gift.slug, patternFileId: pattern.fileId.id, innerColor: colors.0, outerColor: colors.1, patternColor: colors.2, textColor: colors.3), expirationDate: nil)
+            guard let encoded = try? JSONEncoder().encode(status) else { return }
+            SGSimpleSettings.shared.setLocalGiftStatusData(encoded, accountId: self.context.account.peerId.toInt64())
+            self.updated(transition: .spring(duration: 0.4))
+        }
+
+        private func openLocalTransfer() {
+            guard let controller = self.getController() as? GiftViewScreen else { return }
+            let context = self.context
+            let selector = context.sharedContext.makeContactSelectionController(ContactSelectionControllerParams(
+                context: context, mode: .starsGifting(birthdays: nil, hasActions: false, showSelf: false, selfSubtitle: nil),
+                autoDismiss: false, title: { $0.Gift_Transfer_Title }, allowChannelsInSearch: true
+            ))
+            selector.navigationPresentation = .modal
+            let _ = (selector.result |> deliverOnMainQueue).startStandalone(next: { [weak self, weak selector] result in
+                guard let self, let selector, let (peers, _, _, _, _, _) = result,
+                      let first = peers.first, case let .peer(peer, _, _) = first else { return }
+                let data = context.sharedContext.currentPresentationData.with { $0 }
+                let russian = data.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                let text = (russian ? "Передать подарок пользователю " : "Transfer gift to ") + peer.displayTitle(strings: data.strings, displayOrder: data.nameDisplayOrder) + "?"
+                selector.present(textAlertController(context: context, title: data.strings.Gift_Transfer_Title, text: text, actions: [
+                    TextAlertAction(type: .genericAction, title: data.strings.Common_Cancel, action: {}),
+                    TextAlertAction(type: .defaultAction, title: data.strings.Gift_View_Header_Transfer, action: { [weak self, weak selector] in
+                        guard let self, let selector else { return }
+                        Queue.mainQueue().after(0.2) { [weak self, weak selector] in
+                            if let self, let selector { self.showLocalUnavailable(on: selector, transfer: true) }
+                        }
+                    })
+                ]), in: .window(.root))
+            })
+            controller.present(selector, in: .window(.root))
+        }
+
+        private func openLocalSale() {
+            guard let controller = self.getController() as? GiftViewScreen,
+                  case let .localGift(gift) = self.subject else { return }
+            let context = self.context
+            // Only the transient screen copy is changed; the stored NFT is untouched.
+            let priceGift = gift.withResellAmounts(nil).withResellForTonOnly(true)
+            weak var weakSaleScreen: ViewController?
+            let screen = context.sharedContext.makeStarGiftResellScreen(context: context, gift: priceGift, update: true, completion: { [weak self] price in
+                guard let self, let saleScreen = weakSaleScreen else { return }
+                let confirmation = giftSaleAlertController(context: context, gift: gift, resellAmount: price, commit: { [weak self, weak saleScreen] in
+                    Queue.mainQueue().after(0.2) { [weak self, weak saleScreen] in
+                        if let self, let saleScreen { self.showLocalUnavailable(on: saleScreen, transfer: false) }
+                    }
+                }, dismissed: {})
+                saleScreen.present(confirmation, in: .window(.root))
+            })
+            weakSaleScreen = screen
+            controller.present(screen, in: .window(.root))
+        }
+
+        private func openLocalMore() {
+            guard let controller = self.getController() as? GiftViewScreen, let record = controller.localRecord,
+                  let controls = controller.node.hostView.findTaggedView(tag: self.controlButtonsTag) as? GlassControlPanelComponent.View,
+                  let rightItem = controls.rightItemView, let sourceView = rightItem.itemView(id: AnyHashable("more")) else { return }
+            let data = self.context.sharedContext.currentPresentationData.with { $0 }
+            let strings = data.strings
+            let context = self.context
+            let items: [ContextMenuItem] = [
+                .action(ContextMenuActionItem(text: record.pinned ? strings.PeerInfo_Gifts_Context_Unpin : strings.PeerInfo_Gifts_Context_Pin, icon: { theme in
+                    generateTintedImage(image: UIImage(bundleImageName: record.pinned ? "Chat/Context Menu/Unpin" : "Chat/Context Menu/Pin"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak controller] menu, _ in
+                    menu?.dismiss(completion: {
+                        let _ = (nexgramSetLocalGiftPinned(account: context.account, slug: record.gift.slug, pinned: !record.pinned) |> deliverOnMainQueue).startStandalone(next: { success in
+                            if success { controller?.dismissAnimated() }
+                            else if let controller {
+                                let russian = strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                                controller.present(textAlertController(context: context, title: nil, text: russian ? "Можно закрепить не более шести подарков." : "You can pin up to six gifts.", actions: [TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})]), in: .window(.root))
+                            }
+                        })
+                    })
+                })),
+                .action(ContextMenuActionItem(text: record.visibleInProfile ? strings.Gift_View_Context_HideFromProfile : strings.Gift_View_Context_ShowOnProfile, icon: { theme in
+                    generateTintedImage(image: UIImage(bundleImageName: record.visibleInProfile ? "Peer Info/HideIcon" : "Peer Info/ShowIcon"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak controller] menu, _ in
+                    menu?.dismiss(completion: {
+                        let _ = (nexgramSetLocalGiftVisible(account: context.account, slug: record.gift.slug, visible: !record.visibleInProfile) |> deliverOnMainQueue).startStandalone(next: { success in
+                            if success { controller?.dismissAnimated() }
+                        })
+                    })
+                }))
+            ]
+            let menu = makeContextController(presentationData: data, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
+            controller.presentInGlobalOverlay(menu)
+        }
+
         func openLocalCollectionOwner(_ peer: EnginePeer) {
             guard self.isLocalPreview, let controller = self.getController() as? GiftViewScreen else { return }
             controller.openLocalCollectionOwner?(peer)
@@ -1806,7 +1928,10 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func transferGift() {
-            if self.isLocalPreview { return }
+            if self.isLocalPreview {
+                self.openLocalTransfer()
+                return
+            }
             if let arguments = self.subject.arguments, case let .unique(gift) = arguments.gift, self.isMyWalletGift(gift) {
                 self.depositGift(gift)
                 return
@@ -1881,7 +2006,10 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func resellGift(update: Bool = false) {
-            if self.isLocalPreview { return }
+            if self.isLocalPreview {
+                self.openLocalSale()
+                return
+            }
             guard let arguments = self.subject.arguments, case let .unique(gift) = arguments.gift, let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -2163,7 +2291,10 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func openMore() {
-            if self.isLocalPreview { return }
+            if self.isLocalPreview {
+                self.openLocalMore()
+                return
+            }
             guard let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -2363,7 +2494,10 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func commitWear(_ uniqueGift: StarGift.UniqueGift) {
-            if self.isLocalPreview { return }
+            if self.isLocalPreview {
+                self.wearLocalGift(uniqueGift)
+                return
+            }
             self.pendingWear = true
             self.pendingTakeOff = false
             self.inWearPreview = false
@@ -2379,7 +2513,11 @@ private final class GiftViewSheetContent: CombinedComponent {
         }
         
         func commitTakeOff() {
-            if self.isLocalPreview { return }
+            if self.isLocalPreview {
+                SGSimpleSettings.shared.setLocalGiftStatusData(nil, accountId: self.context.account.peerId.toInt64())
+                self.updated(transition: .spring(duration: 0.4))
+                return
+            }
             self.pendingTakeOff = true
             self.pendingWear = false
             self.updated(transition: .spring(duration: 0.4))
@@ -3377,7 +3515,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 titleString = ""
             }
             
-            if let uniqueGift, uniqueGift.owner == nil {
+            if let uniqueGift, uniqueGift.owner == nil, !state.isLocalPreview {
                 isDismantled = true
             }
 
@@ -3495,7 +3633,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             }
                                     
             var originY: CGFloat = 0.0
-            let displaysHeaderButtons = isMyOwnedUniqueGift || isMyHostedUniqueGift || isMyWalletGift || isChannelGift
+            let displaysHeaderButtons = state.isLocalPreview || isMyOwnedUniqueGift || isMyHostedUniqueGift || isMyWalletGift || isChannelGift
             let headerButtonHeight: CGFloat = 58.0
             let headerButtonsBottomInset: CGFloat = 16.0
                         
@@ -4658,6 +4796,9 @@ private final class GiftViewSheetContent: CombinedComponent {
                 var tableItems: [TableComponent.Item] = []
 
                 var isWearing = state.pendingWear
+                if state.isLocalPreview, let uniqueGift {
+                    isWearing = state.isLocalGiftWorn(uniqueGift)
+                }
                 if !isWearing, !state.pendingTakeOff, isChannelGift, let uniqueGift, let emojiStatus = state.peerMap[wearOwnerPeerId]?.emojiStatus, case let .starGift(id, _, _, _, _, _, _, _, _) = emojiStatus.content, id == uniqueGift.id {
                     isWearing = true
                 }
@@ -4906,7 +5047,10 @@ private final class GiftViewSheetContent: CombinedComponent {
                         var canTransfer = true
                         var canResell = true
                         
-                        if case let .peerId(peerId) = uniqueGift.owner, let peer = state.peerMap[peerId], case let .channel(channel) = peer {
+                        if state.isLocalPreview {
+                            canTransfer = true
+                            canResell = true
+                        } else if case let .peerId(peerId) = uniqueGift.owner, let peer = state.peerMap[peerId], case let .channel(channel) = peer {
                             if !channel.flags.contains(.isCreator) {
                                 canTransfer = false
                             }
@@ -4966,6 +5110,10 @@ private final class GiftViewSheetContent: CombinedComponent {
                                 iconName: isWearing ? "Premium/Collectible/Unwear" : "Premium/Collectible/Wear",
                                 action: { [weak state] in
                                     if let state {
+                                        if state.isLocalPreview {
+                                            if isWearing { state.commitTakeOff() } else { state.commitWear(uniqueGift) }
+                                            return
+                                        }
                                         if isWearing {
                                             state.commitTakeOff()
                                             
@@ -5020,9 +5168,9 @@ private final class GiftViewSheetContent: CombinedComponent {
                         if canResell {
                             let resellButton = resellButton.update(
                                 component: HeaderButtonComponent(
-                                    title: (uniqueGift.resellAmounts ?? []).isEmpty ? strings.Gift_View_Sell : strings.Gift_View_Unlist,
+                                    title: state.isLocalPreview || (uniqueGift.resellAmounts ?? []).isEmpty ? strings.Gift_View_Sell : strings.Gift_View_Unlist,
                                     buttonColor: buttonColor,
-                                    iconName: (uniqueGift.resellAmounts ?? []).isEmpty ? "Premium/Collectible/Sell" : "Premium/Collectible/Unlist",
+                                    iconName: state.isLocalPreview || (uniqueGift.resellAmounts ?? []).isEmpty ? "Premium/Collectible/Sell" : "Premium/Collectible/Unlist",
                                     isLocked: isMyHostedUniqueGift || isMyWalletGift,
                                     action: { [weak state] in
                                         state?.resellGift()
@@ -6247,7 +6395,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             ))
             
             var rightControlItems: [GlassControlGroupComponent.Item] = []
-            if uniqueGift != nil && !showWearPreview && !isDismantled && !state.isLocalPreview {
+            if uniqueGift != nil && !showWearPreview && !isDismantled {
                 if let _ = component.subject.arguments?.canCraftDate {
                     rightControlItems.append(GlassControlGroupComponent.Item(
                         id: AnyHashable("craft"),
@@ -7023,6 +7171,7 @@ public class GiftViewScreen: ViewControllerComponentContainer {
     private let context: AccountContext
     private let subject: GiftViewScreen.Subject
     fileprivate var openLocalCollectionOwner: ((EnginePeer) -> Void)?
+    fileprivate var localRecord: NexgramLocalGift?
     
     private var upgradableGiftsContext: ProfileGiftsContext?
     fileprivate private(set) var upgradableGifts: [ProfileGiftsContext.State.StarGift]?
@@ -7746,73 +7895,8 @@ private extension StarGiftReference {
 
 /// Native sheet for a stored viewing record. None of these actions mutate ownership.
 public func nexgramLocalGiftViewScreen(context: AccountContext, record: NexgramLocalGift, presentingController: ViewController? = nil) -> GiftViewScreen {
-    let russian = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-    weak var weakScreen: GiftViewScreen?
-    let action = GiftViewScreen.CustomAction(title: russian ? "Локальные действия" : "Local actions", action: {
-        guard let screen = weakScreen, SGSimpleSettings.shared.newLocalPremiumUI else { return }
-        func showError(_ text: String) {
-            let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
-            screen.present(alert, animated: true)
-        }
-        let menu = UIAlertController(title: record.gift.title + " #\(record.gift.number)", message: russian ? "Локальный предпросмотр не подтверждает владение." : "A local preview does not establish ownership.", preferredStyle: .actionSheet)
-        menu.addAction(UIAlertAction(title: record.pinned ? (russian ? "Открепить" : "Unpin") : (russian ? "Закрепить" : "Pin"), style: .default, handler: { [weak screen] _ in
-            let _ = (nexgramSetLocalGiftPinned(account: context.account, slug: record.gift.slug, pinned: !record.pinned) |> deliverOnMainQueue).startStandalone(next: { [weak screen] success in
-                if success { screen?.dismissAnimated() }
-                else { showError(russian ? "Не удалось закрепить подарок: лимит шесть." : "Could not pin: the limit is six gifts.") }
-            })
-        }))
-        menu.addAction(UIAlertAction(title: record.visibleInProfile ? (russian ? "Скрыть из профиля" : "Hide from profile") : (russian ? "Показать в профиле" : "Show in profile"), style: .default, handler: { [weak screen] _ in
-            let _ = (nexgramSetLocalGiftVisible(account: context.account, slug: record.gift.slug, visible: !record.visibleInProfile) |> deliverOnMainQueue).startStandalone(next: { [weak screen] success in
-                if success { screen?.dismissAnimated() }
-                else { showError(russian ? "Не удалось изменить видимость." : "Could not change visibility.") }
-            })
-        }))
-        menu.addAction(UIAlertAction(title: russian ? "Надеть локально" : "Wear locally", style: .default, handler: { [weak screen] _ in
-            var model: TelegramMediaFile?
-            var pattern: TelegramMediaFile?
-            var colors: (Int32, Int32, Int32, Int32)?
-            for attribute in record.gift.attributes {
-                switch attribute {
-                case let .model(_, file, _, _): model = file
-                case let .pattern(_, file, _): pattern = file
-                case let .backdrop(_, _, inner, outer, patternColor, textColor, _): colors = (inner, outer, patternColor, textColor)
-                case .originalInfo: break
-                }
-            }
-            guard let model, let pattern, let colors else {
-                showError(russian ? "Атрибуты оформления недоступны." : "Appearance attributes are unavailable.")
-                return
-            }
-            let gift = record.gift
-            let status = PeerEmojiStatus(content: .starGift(id: gift.id, fileId: model.fileId.id, title: gift.title, slug: gift.slug, patternFileId: pattern.fileId.id, innerColor: colors.0, outerColor: colors.1, patternColor: colors.2, textColor: colors.3), expirationDate: nil)
-            guard let encoded = try? JSONEncoder().encode(status) else {
-                showError(russian ? "Не удалось сохранить оформление." : "Could not save appearance.")
-                return
-            }
-            SGSimpleSettings.shared.setLocalGiftStatusData(encoded, accountId: context.account.peerId.toInt64())
-            screen?.dismissAnimated()
-        }))
-        menu.addAction(UIAlertAction(title: russian ? "Удалить из локальной коллекции" : "Remove from local collection", style: .destructive, handler: { [weak screen] _ in
-            let accountId = context.account.peerId.toInt64()
-            if let data = SGSimpleSettings.shared.localGiftStatusData(accountId: accountId),
-               let status = try? JSONDecoder().decode(PeerEmojiStatus.self, from: data),
-               case let .starGift(_, _, _, slug, _, _, _, _, _) = status.content,
-               slug.lowercased() == record.gift.slug.lowercased() {
-                SGSimpleSettings.shared.setLocalGiftStatusData(nil, accountId: accountId)
-            }
-            let _ = nexgramRemoveLocalGift(account: context.account, slug: record.gift.slug).startStandalone()
-            screen?.dismissAnimated()
-        }))
-        menu.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
-        if let popover = menu.popoverPresentationController {
-            popover.sourceView = screen.view
-            popover.sourceRect = CGRect(x: screen.view.bounds.midX, y: screen.view.bounds.midY, width: 1.0, height: 1.0)
-        }
-        screen.present(menu, animated: true)
-    })
-    let screen = GiftViewScreen(context: context, subject: .localGift(record.gift), customAction: action)
-    weakScreen = screen
+    let screen = GiftViewScreen(context: context, subject: .localGift(record.gift))
+    screen.localRecord = record
     screen.openLocalCollectionOwner = { [weak screen, weak presentingController] peer in
         guard let presentingController else { return }
         screen?.dismissAnimated()
