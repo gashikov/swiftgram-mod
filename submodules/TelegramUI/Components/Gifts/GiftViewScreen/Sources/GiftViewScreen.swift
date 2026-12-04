@@ -4657,27 +4657,6 @@ private final class GiftViewSheetContent: CombinedComponent {
                 
                 var tableItems: [TableComponent.Item] = []
 
-                // Collection membership is local only; never replace or assert the
-                // NFT's actual Telegram owner. Keep that separate row below.
-                if state.isLocalPreview, let collectionOwner = state.peerMap[component.context.account.peerId] {
-                    let russian = strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                    tableItems.append(.init(
-                        id: "local_collection_owner",
-                        title: russian ? "Владелец коллекции" : "Collection owner",
-                        component: AnyComponent(Button(
-                            content: AnyComponent(PeerTableCellComponent(
-                                context: component.context,
-                                theme: theme,
-                                strings: strings,
-                                peer: collectionOwner
-                            )),
-                            action: { [weak state] in
-                                state?.openLocalCollectionOwner(collectionOwner)
-                            }
-                        ))
-                    ))
-                }
-                
                 var isWearing = state.pendingWear
                 if !isWearing, !state.pendingTakeOff, isChannelGift, let uniqueGift, let emojiStatus = state.peerMap[wearOwnerPeerId]?.emojiStatus, case let .starGift(id, _, _, _, _, _, _, _, _) = emojiStatus.content, id == uniqueGift.id {
                     isWearing = true
@@ -4685,7 +4664,10 @@ private final class GiftViewSheetContent: CombinedComponent {
                 
                 if !soldOut {
                     if let uniqueGift {
-                        switch uniqueGift.owner {
+                        // Display the local collection's account only in this preview;
+                        // never modify the stored or server-side NFT owner.
+                        let displayOwner: StarGift.UniqueGift.Owner? = state.isLocalPreview ? .peerId(component.context.account.peerId) : uniqueGift.owner
+                        switch displayOwner {
                         case let .peerId(peerId):
                             if let peer = state.peerMap[peerId] {
                                 let ownerComponent: AnyComponent<Empty>
@@ -4736,7 +4718,11 @@ private final class GiftViewSheetContent: CombinedComponent {
                                                         )
                                                     ),
                                                     action: { [weak state] in
-                                                        state?.openPeer(peer)
+                                                        if state?.isLocalPreview == true {
+                                                            state?.openLocalCollectionOwner(peer)
+                                                        } else {
+                                                            state?.openPeer(peer)
+                                                        }
                                                     }
                                                 ))
                                             ),
@@ -4769,7 +4755,11 @@ private final class GiftViewSheetContent: CombinedComponent {
                                             )
                                         ),
                                         action: { [weak state] in
-                                            state?.openPeer(peer)
+                                            if state?.isLocalPreview == true {
+                                                state?.openLocalCollectionOwner(peer)
+                                            } else {
+                                                state?.openPeer(peer)
+                                            }
                                         }
                                     ))
                                 }

@@ -122,7 +122,8 @@ assert "nexgramLocalGifts(account: component.context.account)" in cover
 assert "$0.pinned && $0.visibleInProfile" in cover
 
 gift_screen = Path("submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewScreen.swift").read_text()
-assert 'id: "local_collection_owner"' in gift_screen
+assert 'id: "local_collection_owner"' not in gift_screen
+assert 'let displayOwner: StarGift.UniqueGift.Owner? = state.isLocalPreview ? .peerId(component.context.account.peerId) : uniqueGift.owner' in gift_screen
 assert 'context.engine.data.subscribe(items)' in gift_screen
 assert 'presentingController.push(profile)' in gift_screen
 

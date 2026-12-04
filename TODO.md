@@ -1,3 +1,10 @@
+# Current device report C1–C10
+
+- [ ] C4: local `GiftViewScreen` uses the native single owner row for the account; stored and server NFT ownership are unchanged. Remaining: native visual/attribute equivalence and device test.
+- [ ] C9, C1–C3, C5–C10: follow subsequent commits and test results. Do not claim completion without iOS build/device evidence.
+
+---
+
 # Build failure reported after a026c2e
 
 - [ ] iOS build 47328316856 stopped at `PeerInfoScreen.swift:7344`: `preheatQrCode` not in scope. Added direct `import QrCode` and qualified the public function; the BUILD target already depends on `//submodules/QrCode`. Source checks and Linux syntax parsing are not an Xcode build: user must run a new build to confirm this fix and expose any subsequent errors. Do not push or launch Actions.
