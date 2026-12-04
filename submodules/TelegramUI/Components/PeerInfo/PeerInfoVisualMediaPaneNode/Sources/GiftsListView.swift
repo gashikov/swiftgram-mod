@@ -171,7 +171,7 @@ final class GiftsListView: UIView {
             self.localGiftsDisposable = (nexgramLocalGifts(account: context.account)
             |> deliverOnMainQueue).start(next: { [weak self] gifts in
                 guard let self else { return }
-                self.localGifts = gifts.filter { $0.visibleInProfile }
+                self.localGifts = gifts
                 let _ = self.updateScrolling(transition: .immediate)
                 self.onContentUpdated()
             })
@@ -1202,7 +1202,7 @@ final class GiftsListView: UIView {
                         item = ComponentView<Empty>()
                         self.localGiftItems[slug] = item
                     }
-                    let _ = item.update(transition: transition, component: AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: presentationData, record: record, localBadge: russian ? "" : "", openLocalDetails: { [weak self] in
+                    let _ = item.update(transition: transition, component: AnyComponent(nexgramLocalGiftItemComponent(context: self.context, presentationData: presentationData, record: record, localBadge: record.visibleInProfile ? "" : (russian ? "Скрыт" : "Hidden"), openLocalDetails: { [weak self] in
                         guard let self, let controller = self.parentController, let currentPresentationData = self.currentParams?.presentationData else { return }
                         nexgramPresentLocalGiftDetails(context: self.context, controller: controller, presentationData: currentPresentationData, record: record)
                     })), environment: {}, containerSize: localSize)

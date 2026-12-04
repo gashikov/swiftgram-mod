@@ -2026,7 +2026,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         let enabled = SGSimpleSettings.shared.newLocalPremiumUI && self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
         self.previewGiftButton.isHidden = !enabled || self.isStatic
         guard enabled else { return }
-        for record in self.previewGifts.filter({ $0.pinned }) {
+        for record in self.previewGifts.filter({ $0.pinned && $0.visibleInProfile }) {
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
             imageView.isUserInteractionEnabled = !self.isStatic

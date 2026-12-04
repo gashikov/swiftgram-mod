@@ -31,7 +31,7 @@ func nexgramLocalGiftItemComponent(
         ribbon: GiftItemComponent.Ribbon(text: "#\(record.gift.number)", font: .monospaced, color: ribbonColor),
         badge: localBadge,
         resellPrice: nil,
-        isHidden: false,
+        isHidden: !record.visibleInProfile,
         isSelected: false,
         isPinned: record.pinned,
         isEditing: false,
