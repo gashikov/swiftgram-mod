@@ -11,7 +11,7 @@ Base: tested branch `nexgram-ipa-test`, commit `0c435bc8be29993bb795d40de6a54d5e
 - [ ] **FIX-D1** — Not completed. Existing settings have some native rows but collection/catalogue still use UIKit controllers; audit and port Ghost, Gifts, Personalization, Statistics to native Telegram UI.
 - [ ] **FIX-STAT** — Not implemented. Need Postbox-only local aggregates for sent/received, sent media categories, active chats, top five, daily week/month charts, most active day, account-scoped cache/refresh and native UI; handle incomplete local history accurately and no network requests.
 - [ ] Build and runtime verification: iOS SDK/Xcode unavailable here. Build, run on device, test offline after clearing caches, scanning, two accounts and persistence. Static checks and source-parser checks are not iOS compilation or runtime evidence.
-- [ ] Publish only with an ordinary fast-forward push; recheck remote state and report any full error. No force push.
+- [ ] Publish: ordinary push to `origin nexgram` failed: `fatal: could not read Username for 'https://github.com': terminal prompts disabled`. Remote at check was `3fef76a64d400f367476790e0d04b04e75e8b1a2`, an ancestor of this work. No force push. The changes remain unbuilt and incomplete.
 
 ---
 
