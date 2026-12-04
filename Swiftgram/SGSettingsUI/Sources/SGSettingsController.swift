@@ -155,6 +155,7 @@ private enum SGDisclosureLink: String {
     case languageSettings
     case localPhoneNumber
     case nexgramCollection
+    case nexgramStatistics
     case nexgramLogo
     case resetLocalProfile
     case localAdvancedFeatures
@@ -345,6 +346,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     // MARK: Swiftgram Mod
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Header", lang), badge: nil))
     entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramCollection, text: i18n("Nexgram.Collection.Title", lang)))
+    entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramStatistics, text: lang.lowercased().hasPrefix("ru") ? "Статистика" : "Statistics"))
     entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramLogo, text: i18n("Nexgram.Logo.Title", lang)))
     if SGSimpleSettings.shared.newLocalPremiumUI {
         entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalProfile, text: i18n("Nexgram.ResetLocalProfile.Title", lang)))
@@ -828,6 +830,8 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             // MARK: Swiftgram Mod
             case .nexgramCollection:
                 presentNexgramCollection?()
+            case .nexgramStatistics:
+                pushControllerImpl?(nexgramLocalStatisticsController(context: context))
             case .nexgramLogo:
                 presentNexgramLogo?()
             case .localPhoneNumber:

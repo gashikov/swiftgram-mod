@@ -56,6 +56,12 @@ assert 'record.visibleInProfile ? "" : (russian ? "Скрыт" : "Hidden")' in g
 assert "localGiftsClearButton" not in gifts_list
 assert "interaction.openSettings(.username)" in profile
 assert "for (index, username) in usernames.enumerated()" in profile
+stats = read("submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramLocalStatistics.swift")
+assert "account.postbox.transaction" in stats and "transaction.withAllMessages" in stats
+assert "transaction.chatListGetAllPeerIds" in stats and "account.network" not in stats
+stats_ui = read("Swiftgram/SGSettingsUI/Sources/NexgramLocalStatisticsController.swift")
+assert "nexgramLocalStatistics(account: context.account)" in stats_ui
+assert "days.flatMap { $0.activePeerIds }" in stats_ui and ".prefix(5)" in stats_ui
 native_gift = read("submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewScreen.swift")
 assert "case localGift(StarGift.UniqueGift)" in native_gift
 assert "subject: .localGift(record.gift)" in native_gift
