@@ -119,3 +119,8 @@ assert "profileGiftsContext: profileGiftsContext" in settings_data
 cover = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoCoverComponent/Sources/PeerInfoGiftsCoverComponent.swift").read_text()
 assert "nexgramLocalGifts(account: component.context.account)" in cover
 assert "$0.pinned && $0.visibleInProfile" in cover
+
+gift_screen = Path("submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewScreen.swift").read_text()
+assert 'id: "local_collection_owner"' in gift_screen
+assert 'context.engine.data.subscribe(items)' in gift_screen
+assert 'presentingController.push(profile)' in gift_screen

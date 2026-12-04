@@ -2489,11 +2489,10 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             nexgramPresentLocalGiftDetails(context: self.context, controller: controller, presentationData: self.presentationData, record: record)
         }
         self.headerNode.openUniqueGift = { [weak self] _, slug in
-            guard let self, let profileGifts = self.data?.profileGiftsContext else {
-                return
-            }
+            guard let self else { return }
+            let profileGifts = self.data?.profileGiftsContext
             var found = false
-            if let state = profileGifts.currentState {
+            if let profileGifts, let state = profileGifts.currentState {
                 for gift in state.gifts {
                     if case let .unique(uniqueGift) = gift.gift, uniqueGift.slug == slug {
                         found = true
@@ -2555,7 +2554,18 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 }
             }
             if !found {
-                self.openUrl(url: "https://t.me/nft/\(slug)", concealed: false, external: false)
+                if self.peerId == self.context.account.peerId && (self.isSettings || self.isMyProfile) && SGSimpleSettings.shared.newLocalPremiumUI {
+                    let _ = (nexgramLocalGifts(account: self.context.account) |> take(1) |> deliverOnMainQueue).startStandalone(next: { [weak self] records in
+                        guard let self else { return }
+                        if let record = records.first(where: { $0.gift.slug.lowercased() == slug.lowercased() }) {
+                            self.headerNode.openLocalGift?(record)
+                        } else {
+                            self.openUrl(url: "https://t.me/nft/\(slug)", concealed: false, external: false)
+                        }
+                    })
+                } else {
+                    self.openUrl(url: "https://t.me/nft/\(slug)", concealed: false, external: false)
+                }
             }
         }
         

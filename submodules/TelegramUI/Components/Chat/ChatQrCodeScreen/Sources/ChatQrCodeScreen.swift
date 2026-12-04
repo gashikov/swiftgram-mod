@@ -1273,7 +1273,7 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
     private func openPreviewGift(_ record: NexgramLocalGift) {
         guard let controller = self.controller, let content = self.contentNode as? QrContentNode,
               content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
-        controller.present(nexgramLocalGiftViewScreen(context: self.context, record: record), in: .window(.root))
+        controller.present(nexgramLocalGiftViewScreen(context: self.context, record: record, presentingController: controller), in: .window(.root))
     }
 
     private func openServerGift(_ gift: ProfileGiftsContext.State.StarGift) {

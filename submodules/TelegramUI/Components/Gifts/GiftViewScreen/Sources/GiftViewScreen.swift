@@ -664,11 +664,14 @@ private final class GiftViewSheetContent: CombinedComponent {
                     peerIdsSignal
                     |> distinctUntilChanged
                     |> mapToSignal { peerIds in
-                        return context.engine.data.get(EngineDataMap(
-                            peerIds.map { peerId -> TelegramEngine.EngineData.Item.Peer.Peer in
-                                return TelegramEngine.EngineData.Item.Peer.Peer(id: peerId)
-                            }
-                        ))
+                        let items = EngineDataMap(peerIds.map { peerId -> TelegramEngine.EngineData.Item.Peer.Peer in
+                            return TelegramEngine.EngineData.Item.Peer.Peer(id: peerId)
+                        })
+                        // A local collection owner can change their avatar while this sheet is open.
+                        if subject.isLocalPreview {
+                            return context.engine.data.subscribe(items)
+                        }
+                        return context.engine.data.get(items)
                     },
                     cachedGifts
                 ).startStrict(next: { [weak self] peers, starGifts in
@@ -4648,6 +4651,28 @@ private final class GiftViewSheetContent: CombinedComponent {
                 }
                 
                 var tableItems: [TableComponent.Item] = []
+
+                // Collection membership is local only; never replace or assert the
+                // NFT's actual Telegram owner. Keep that separate row below.
+                if state.isLocalPreview, let collectionOwner = state.peerMap[component.context.account.peerId] {
+                    let russian = strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                    tableItems.append(.init(
+                        id: "local_collection_owner",
+                        title: russian ? "Владелец коллекции" : "Collection owner",
+                        component: AnyComponent(Button(
+                            content: AnyComponent(PeerTableCellComponent(
+                                context: component.context,
+                                theme: theme,
+                                strings: strings,
+                                peer: collectionOwner
+                            )),
+                            action: { [weak state] in
+                                guard let state, let controller = state.getController() as? GiftViewScreen else { return }
+                                controller.openLocalCollectionOwner?(collectionOwner)
+                            }
+                        ))
+                    ))
+                }
                 
                 var isWearing = state.pendingWear
                 if !isWearing, !state.pendingTakeOff, isChannelGift, let uniqueGift, let emojiStatus = state.peerMap[wearOwnerPeerId]?.emojiStatus, case let .starGift(id, _, _, _, _, _, _, _, _) = emojiStatus.content, id == uniqueGift.id {
@@ -7003,6 +7028,7 @@ public class GiftViewScreen: ViewControllerComponentContainer {
     
     private let context: AccountContext
     private let subject: GiftViewScreen.Subject
+    fileprivate var openLocalCollectionOwner: ((EnginePeer) -> Void)?
     
     private var upgradableGiftsContext: ProfileGiftsContext?
     fileprivate private(set) var upgradableGifts: [ProfileGiftsContext.State.StarGift]?
@@ -7725,7 +7751,7 @@ private extension StarGiftReference {
 }
 
 /// Native sheet for a stored viewing record. None of these actions mutate ownership.
-public func nexgramLocalGiftViewScreen(context: AccountContext, record: NexgramLocalGift) -> GiftViewScreen {
+public func nexgramLocalGiftViewScreen(context: AccountContext, record: NexgramLocalGift, presentingController: ViewController? = nil) -> GiftViewScreen {
     let russian = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased().hasPrefix("ru")
     weak var weakScreen: GiftViewScreen?
     let action = GiftViewScreen.CustomAction(title: russian ? "Локальные действия" : "Local actions", action: {
@@ -7793,5 +7819,16 @@ public func nexgramLocalGiftViewScreen(context: AccountContext, record: NexgramL
     })
     let screen = GiftViewScreen(context: context, subject: .localGift(record.gift), customAction: action)
     weakScreen = screen
+    screen.openLocalCollectionOwner = { [weak screen, weak presentingController] peer in
+        guard let presentingController else { return }
+        screen?.dismissAnimated()
+        Queue.mainQueue().after(0.4) { [weak presentingController] in
+            guard let presentingController, let profile = context.sharedContext.makePeerInfoController(
+                context: context, updatedPresentationData: nil, peer: peer, mode: .myProfileGifts,
+                avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil
+            ) else { return }
+            presentingController.push(profile)
+        }
+    }
     return screen
 }
