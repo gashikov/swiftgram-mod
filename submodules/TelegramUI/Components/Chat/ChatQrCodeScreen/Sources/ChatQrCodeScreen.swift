@@ -2044,7 +2044,8 @@ private class QrContentNode: ASDisplayNode, ContentNode {
                 if #available(iOS 13.0, *) { imageView.image = UIImage(systemName: "gift.fill") }
                 imageView.tintColor = .white
             }
-            self.containerNode.view.addSubview(imageView)
+            // The opaque native QR card stays in front, preserving the quiet zone.
+            self.containerNode.view.insertSubview(imageView, belowSubview: self.codeBackgroundNode.view)
             self.previewGiftViews.append(imageView)
         }
         self.containerNode.view.bringSubviewToFront(self.previewGiftButton)
@@ -2053,17 +2054,19 @@ private class QrContentNode: ASDisplayNode, ContentNode {
 
     private func layoutPreviewGiftViews() {
         let avatarFrame = self.avatarNode.frame
-        guard avatarFrame.width > 0.0 else { return }
-        let radius = avatarFrame.width * 0.5 + 24.0
-        let count = self.previewGiftViews.count
+        let card = self.codeBackgroundNode.frame
+        guard avatarFrame.width > 0.0, card.width > 0.0 else { return }
+        let rows = max(1, (self.previewGiftViews.count + 1) / 2)
+        let iconSize = min(56.0, max(36.0, card.width * 0.18))
         for (index, view) in self.previewGiftViews.enumerated() {
-            let angle = count == 1 ? CGFloat.pi * 1.5 : CGFloat.pi + CGFloat(index) * CGFloat.pi / CGFloat(count - 1)
-            let center = CGPoint(x: avatarFrame.midX + cos(angle) * radius, y: avatarFrame.midY + sin(angle) * radius)
-            view.frame = CGRect(x: center.x - 17.0, y: center.y - 17.0, width: 34.0, height: 34.0)
+            let row = index / 2
+            let y = card.minY + card.height * CGFloat(row + 1) / CGFloat(rows + 1)
+            let x = index % 2 == 0 ? card.minX - iconSize * 0.30 : card.maxX + iconSize * 0.30
+            view.frame = CGRect(x: x - iconSize / 2.0, y: y - iconSize / 2.0, width: iconSize, height: iconSize)
         }
         self.previewGiftButton.frame = CGRect(x: avatarFrame.maxX + 8.0, y: avatarFrame.maxY - 34.0, width: 34.0, height: 34.0)
     }
-    
+
     override func didLoad() {
         super.didLoad()
         
