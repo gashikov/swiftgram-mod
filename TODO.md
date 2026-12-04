@@ -12,3 +12,65 @@ Base: tested branch `nexgram-ipa-test`, commit `0c435bc8be29993bb795d40de6a54d5e
 - [ ] **FIX-STAT** — Not implemented. Need Postbox-only local aggregates for sent/received, sent media categories, active chats, top five, daily week/month charts, most active day, account-scoped cache/refresh and native UI; handle incomplete local history accurately and no network requests.
 - [ ] Build and runtime verification: iOS SDK/Xcode unavailable here. Build, run on device, test offline after clearing caches, scanning, two accounts and persistence. Static checks and source-parser checks are not iOS compilation or runtime evidence.
 - [ ] Publish only with an ordinary fast-forward push; recheck remote state and report any full error. No force push.
+
+---
+
+# Архив предыдущего TODO (исторические утверждения могут устареть)
+
+# Nexgram — статус задач
+
+> Первый раздел — историческая запись предыдущего заказа; актуальное состояние текущего запроса приведено ниже. Пункты здесь оставлены открытыми до повторной проверки на новом SHA.
+
+- [ ] A: убрать вход в Swiftgram Pro, сохранить код и настройки функций.
+- [ ] A: видимые локализованные названия и заголовок Nexgram; display name без изменения Bundle ID.
+- [ ] A: ICONS.md: пути и размеры AppIcon и команды ImageMagick.
+- [ ] B: trash.fill в цвете destructive в статусе сообщения и журнале.
+- [ ] C1: локальный emoji-статус и пикер, только свой аккаунт и без сети.
+- [ ] C2: локальный цвет имени и штатный градиент, только свой аккаунт и без сети.
+- [ ] C3: локальный номер +888 без изменений сервера.
+- [ ] C4: локальное коллекционное оформление username без сети.
+- [ ] C5: локальная коллекция подарков без сети, надеть, до 6 закреплений, просмотр.
+- [ ] D: локальные цвета вкладок папок без изменения синхронизируемого фильтра, максимум 4 файла.
+- [ ] Виджеты: безопасный реализуемый объём без изменения серверных данных.
+- [ ] Финальный бинарный патч ba70f1b1..HEAD подготовлен и проверен на применимость.
+- [ ] Push ветки nexgram: нет авторизации GitHub (см. SKIPPED.md).
+
+Пропущенные или непроверенные пункты и причины — в SKIPPED.md. Галочка означает только выполненную реализацию, а не проверку сборкой.
+
+## Запрос BUG-1…FIX-L: актуальный статус
+
+Все пункты остаются открытыми: grep подтверждает наличие кода, но не сборку, UI или полное соответствие. Текущие изменения находятся в отдельных локальных коммитах; новая сборка и устройство не проверены.
+
+- [ ] BUG-1: часть русских/английских подписей заменена, но полный аудит всех экранов и локализаций не завершён. Примеры: `Swiftgram/SGSettingsUI/Sources/NexgramCollectionController.swift:49`, `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift:235`.
+- [ ] BUG-2: QR подписывается на обновления своего peer `submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift:1716,1862,1962`; профиль, список чатов, карточка и кэш в целом не диагностированы и не проверены.
+- [ ] BUG-3: реализована оценка по таблице в `Swiftgram/SGPeerInfoRows/Sources/SGPeerInfoRows.swift:14,57,131`; прежний вызов даты отключён в `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift:1591`. Для ID за границами таблицы нет оценки; сборка и UI не проверены.
+- [ ] FIX-D: экран использует родные `ItemListSwitchItem` / `ItemListDisclosureItem` (`Swiftgram/SGItemListUI/Sources/SGItemListUI.swift:188,194`), новые блоки разделены секциями `Swiftgram/SGSettingsUI/Sources/SGSettingsController.swift:48,374,376`; точное соответствие 1:1 не проверено.
+- [ ] FIX-E: видимые дубли оформления убраны, штатный профильный вход сохранён. В `submodules/TelegramUI/Components/Settings/PeerNameColorScreen/Sources/UserApperanceScreen.swift:513,1179,1224` закрыты пути покупки и части запросов в режиме предпросмотра; полный offline-аудит пикера и соответствие UX не доказаны.
+- [ ] FIX-F: меню и сохранение `+888` — `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift:222,234,237,248,251`; отображение в своих настройках — `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift:490`. Проверка сценариев и сборки не выполнена.
+- [ ] FIX-G: один бесплатный пункт и default `submodules/TelegramUI/Sources/AppDelegate.swift:1041`; графика утки помещена в `Telegram/Telegram-iOS/Swiftgram.icon/Assets/NexgramArtwork.png` и `Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/Swiftgram.png` (1024×1024). Источник 180×180 увеличен, оригинал высокого разрешения не найден; сборка и реальный выбор не проверены.
+- [ ] FIX-H: карточка остаётся собственной, а не штатной. В `submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramLocalGifts.swift:9,150,155` введён лимит шести закреплений. Выбор из каталога больше не делает повторную загрузку (`Swiftgram/SGSettingsUI/Sources/NexgramGiftCatalog.swift:210`), однако сам каталог и ввод ссылки пока используют сеть, хранилище — Postbox.
+- [ ] FIX-I: внесён офлайн-конструктор `submodules/TelegramUI/Components/Settings/CollectibleItemInfoScreen/Sources/CollectibleItemInfoScreen.swift:301,306,433,730`; собственные значения и флаг проверяются в `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift:181,192,202,208`. Цена вымышленная, дата — добавления, не покупки, не подтверждают владение. Полноценные оформление/блеск, сборка и UI не проверены.
+- [ ] FIX-J: переподписка и раскладка с учётом изменения геометрии и наиболее разнесённых точек — `submodules/TelegramUI/Components/PeerInfo/PeerInfoCoverComponent/Sources/PeerInfoGiftsCoverComponent.swift:287,308,338`. Условия отображения в `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift:2519`, `submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode/Sources/GiftsListView.swift:1151`. Визуальная раскладка и анимация не проверены на устройстве; синхронизация с музыкой сохранена.
+- [ ] FIX-K: QR отображает закреплённые записи предпросмотра и позволяет менять закрепление существующих записей (`submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift:1246,1901,1986,2112`). Используются встроенные миниатюры или заглушка, без дополнительной загрузки. Не добавляет новый экземпляр из сети и пока не показывает серверные закреплённые подарки; компиляция/сканирование и UX не проверены.
+- [ ] FIX-L: добавлен черновой экспорт изображения в системный share/save (`submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift:215`, `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift:4862,4872,4877,4920`). Нужен реальный публичный username; защита копирования не обходится. Снимок зависит от текущего состояния шапки, а корректность всех элементов/подарков и сохранения не проверена.
+- [ ] Общее: полный аудит рендеринга своего peerId/флага и отсутствия сети не завершён. Существующий каталог/Fragment использует сеть, подарки хранятся в Postbox, а не SGSimpleSettings.
+- [ ] Push `nexgram`: авторизация с правом записи недоступна; новые коммиты только локальные.
+- [ ] Проверки: нет Xcode/Swift/iPhone; `tests/nexgram_profile_static_checks.py`, tree-sitter и `git diff --check` не являются typecheck или UI-тестом. Тест скриншотов — на iPhone не проверено.
+
+## Продолжение после `25e128e0`: по-прежнему открыто
+
+- [ ] Штатный `GiftViewScreen` для точного локального экземпляра и безопасные действия: не реализованы. Его текущие пути рендеринга и инициализации могут запускать сетевые загрузки; локальное владение подделывать нельзя.
+- [ ] Надёжная идемпотентная миграция Postbox → SGSimpleSettings с сохранением порядка, состояния и времени: не реализована, старые данные не изменялись.
+- [ ] QR: прямое открытие точного экземпляра, гарантированное изображение и сканирование на устройстве не реализованы/не проверены. Статический экспорт QR переключён с JPEG на PNG, добавлена обработка ошибок записи; это не равно сохранению в Фото или проверке сканирования.
+- [ ] Орбита и пульсация с учётом музыки: не реализованы, прежний hover/wiggle остаётся частичной анимацией.
+- [ ] Финальная iOS-сборка и тесты на iPhone, включая offline и миграцию: не выполнены.
+
+Linux Swift 6.0.3 установлен только для синтаксического `swiftc -frontend -parse`, это не typecheck, Xcode или iOS-сборка.
+
+## Продолжение после `439dbd31` — исходники, без iOS-проверки
+
+- [ ] Штатный экран: добавлен режим `localGift` и локальное меню, профиль и QR передают сохранённый экземпляр. Серверные действия в этом режиме заблокированы. Зависимости ресурсов анимации от MediaBox и сетевых загрузок не устранены; гарантии показа модели и узора после очистки кэша без сети нет.
+- [ ] Миграция: написаны версионированный blob в SGSimpleSettings, однократное чтение Postbox с проверкой декодирования и порядка, резерв старой коллекции и сериализация операций через транзакции Postbox. Проверено только на Swift-моделях с подставными Postbox/SGSimpleSettings, не на настоящей базе и не после перезапуска iOS.
+- [ ] QR: добавлены открытие точного экземпляра, обновление закреплений, сохранение PNG в Фото и проверка распознавания URL через Core Image; на iOS не проверено. Для своего профиля без публичного username экспорт не выполняется.
+- [ ] Анимация: написаны вращение и пульсация с сохранением фазы при паузе; не проверено на iPhone и не синхронизировано с BPM трека. На полном круге подарки могут пересекать кнопки и текст.
+- [ ] Xcode typecheck, сборка IPA, Photos permissions, сканирование внешней камерой, две перезагрузки и offline с очищенным кэшем не проверены.
