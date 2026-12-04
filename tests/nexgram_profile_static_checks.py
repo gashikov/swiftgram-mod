@@ -110,3 +110,12 @@ assert "self.context.peerNameColors.getProfile(profileColor, dark: presentationD
 reply = Path("submodules/TelegramUI/Components/Chat/ChatMessageReplyInfoNode/Sources/ChatMessageReplyInfoNode.swift").read_text()
 assert "author?.id == arguments.context.account.peerId" in reply
 assert "peerNameColors.get(localReplyColor" in reply
+
+# Settings and own profile share the account-scoped local pin subscription.
+assert "showLocalGifts: (self.isSettings || self.isMyProfile) && peer.id == self.context.account.peerId" in header
+data_source = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift").read_text()
+settings_data = data_source[data_source.index("func peerInfoScreenSettingsData("):data_source.index("private func peerInfoFirstWelcomeMessageText(")]
+assert "profileGiftsContext: profileGiftsContext" in settings_data
+cover = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoCoverComponent/Sources/PeerInfoGiftsCoverComponent.swift").read_text()
+assert "nexgramLocalGifts(account: component.context.account)" in cover
+assert "$0.pinned && $0.visibleInProfile" in cover

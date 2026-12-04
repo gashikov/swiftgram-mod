@@ -2516,7 +2516,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                     titleCenterX: hasStrip ? titleFrame.midX : nil,
                     sideInsets: sideInsets,
                     bottomHeight: !buttonKeys.isEmpty ? 81.0 : 30.0,
-                    showLocalGifts: self.isMyProfile && peer.id == self.context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI,
+                    showLocalGifts: (self.isSettings || self.isMyProfile) && peer.id == self.context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI,
                     action: { [weak self] gift in
                         guard let self, case let .unique(gift) = gift.gift else {
                             return

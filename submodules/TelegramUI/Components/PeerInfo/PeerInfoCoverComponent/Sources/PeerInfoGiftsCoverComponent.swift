@@ -446,10 +446,10 @@ public final class PeerInfoGiftsCoverComponent: Component {
                         return false
                     }
                     let serverSlugs = Set(pinnedGifts.compactMap { gift -> String? in
-                        if case let .unique(unique) = gift.gift { return unique.slug }
+                        if case let .unique(unique) = gift.gift { return unique.slug.lowercased() }
                         return nil
                     })
-                    let local = records.filter { $0.pinned && $0.visibleInProfile && !serverSlugs.contains($0.gift.slug) }
+                    let local = records.filter { $0.pinned && $0.visibleInProfile && !serverSlugs.contains($0.gift.slug.lowercased()) }
                     self.localGifts = Dictionary(uniqueKeysWithValues: local.map { ($0.gift.slug, $0) })
                     let displayOnly = local.map { record in
                         ProfileGiftsContext.State.StarGift(gift: .unique(record.gift), reference: nil, fromPeer: nil, date: 0, text: nil, entities: nil, nameHidden: false, savedToProfile: false, pinnedToTop: true, convertStars: nil, canUpgrade: false, canExportDate: nil, upgradeStars: nil, transferStars: nil, canTransferDate: nil, canResaleDate: nil, collectionIds: nil, prepaidUpgradeHash: nil, upgradeSeparate: false, dropOriginalDetailsStars: nil, number: nil, isRefunded: false, canCraftAt: nil)
