@@ -2295,6 +2295,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         
     func update(theme: PresentationTheme, wallpaper: TelegramWallpaper, isDarkAppearance: Bool, selectedEmoticon: String?) {
         self.currentParams = (theme, wallpaper, isDarkAppearance, selectedEmoticon)
+        self.updateLocalQrAppearance()
         
         self.wallpaperBackgroundNode.update(wallpaper: wallpaper, animated: false)
         

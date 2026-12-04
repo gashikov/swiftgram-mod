@@ -804,6 +804,12 @@ private final class GiftViewSheetContent: CombinedComponent {
             weak var weakSaleScreen: ViewController?
             let screen = context.sharedContext.makeStarGiftResellScreen(context: context, gift: priceGift, update: true, completion: { [weak self] price in
                 guard let self, let saleScreen = weakSaleScreen else { return }
+                guard price.currency == .ton else {
+                    let data = context.sharedContext.currentPresentationData.with { $0 }
+                    let russian = data.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                    saleScreen.present(textAlertController(context: context, title: nil, text: russian ? "Выберите цену в TON." : "Choose a price in TON.", actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), in: .window(.root))
+                    return
+                }
                 let confirmation = giftSaleAlertController(context: context, gift: gift, resellAmount: price, commit: { [weak self, weak saleScreen] in
                     Queue.mainQueue().after(0.2) { [weak self, weak saleScreen] in
                         if let self, let saleScreen { self.showLocalUnavailable(on: saleScreen, transfer: false) }
