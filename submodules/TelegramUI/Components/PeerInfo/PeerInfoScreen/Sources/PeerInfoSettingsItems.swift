@@ -489,7 +489,11 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     if case let .user(user) = data.peer {
         let displayPhone = (user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI ? SGSimpleSettings.shared.nexLocalPhone(accountId: context.account.peerId.toInt64()) : nil) ?? user.phone
         items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(displayPhone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? ""), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
-            interaction.openSettings(.phoneNumber)
+            if let localPhone = user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI ? SGSimpleSettings.shared.nexLocalPhone(accountId: context.account.peerId.toInt64()) : nil, let controller = interaction.getController() {
+                nexgramPresentCollectibleCard(context: context, controller: controller, value: localPhone, isPhone: true)
+            } else {
+                interaction.openSettings(.phoneNumber)
+            }
         }))
     }
     var username = ""

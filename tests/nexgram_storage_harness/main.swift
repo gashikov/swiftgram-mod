@@ -16,7 +16,11 @@ public final class TelegramMediaAction: Media {
 }
 public final class Account { public let peerId: PeerId; public let postbox = Postbox(); init(_ id: Int64) { peerId = PeerId(value: id) } }
 enum FetchError: Error { case failure }
-func _internal_getUniqueStarGift(account: Account, slug: String) -> Signal<StarGift.UniqueGift, FetchError> { .complete() }
+var remoteGifts: [String: StarGift.UniqueGift] = [:]
+func _internal_getUniqueStarGift(account: Account, slug: String) -> Signal<StarGift.UniqueGift, FetchError> {
+    if let gift = remoteGifts[slug] { return .single(gift) }
+    return .fail(.failure)
+}
 
 let account = Account(777)
 let first = NexgramLocalGift(gift: .init("Duck-1", 1), addedAt: 101, pinned: false, visibleInProfile: true)
@@ -87,4 +91,12 @@ if case .saved? = knownResult {} else { preconditionFailure("cached exact gift n
 var missingResult: NexgramLocalGiftSaveResult?
 let _ = nexgramFetchAndSaveLocalGift(account: cachedAccount, input: "https://t.me/nft/CachedDuck-13").start(next: { missingResult = $0 })
 if case .fetchFailed? = missingResult {} else { preconditionFailure("uncached instance must not be invented") }
-print("Offline gift lookup harness passed: exact cached slug saves, uncached slug fails; Postbox is mocked.")
+remoteGifts["NewDuck-99"] = .init("NewDuck-99", 99)
+var remoteResult: NexgramLocalGiftSaveResult?
+let _ = nexgramFetchAndSaveLocalGift(account: cachedAccount, input: "https://t.me/nft/NewDuck-99").start(next: { remoteResult = $0 })
+if case .saved? = remoteResult {} else { preconditionFailure("uncached exact gift lookup failed") }
+remoteGifts["WrongDuck-2"] = .init("OtherDuck-2", 2)
+var wrongResult: NexgramLocalGiftSaveResult?
+let _ = nexgramFetchAndSaveLocalGift(account: cachedAccount, input: "WrongDuck-2").start(next: { wrongResult = $0 })
+if case .invalidOrMismatchedSlug? = wrongResult {} else { preconditionFailure("wrong fetched slug must be rejected") }
+print("Gift lookup harness passed: local, remote, missing and mismatched slugs; Postbox and network are mocks.")

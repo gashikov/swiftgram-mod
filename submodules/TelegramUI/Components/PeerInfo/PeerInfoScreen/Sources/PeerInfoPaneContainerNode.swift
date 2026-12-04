@@ -1,4 +1,5 @@
 import Foundation
+import SGSettingsUI
 import UIKit
 import AsyncDisplayKit
 import Display
@@ -1377,7 +1378,17 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
                         } : nil,
                         deleteAction: nil
                     )
-                },
+                } + (self.peerId == self.context.account.peerId && !self.isMediaOnly ? [
+                    HorizontalTabsComponent.Tab(
+                        id: AnyHashable("nexgram-profile-statistics"),
+                        content: .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Статистика" : "Statistics", entities: [], enableAnimations: false)),
+                        badge: nil,
+                        action: { [weak self] in
+                            guard let self, self.peerId == self.context.account.peerId else { return }
+                            self.parentController?.push(nexgramLocalStatisticsController(context: self.context))
+                        }
+                    )
+                ] : []),
                 selectedTab: self.currentPaneKey.flatMap { HorizontalTabsComponent.Tab.Id($0) },
                 isEditing: false,
                 layout: .fit,

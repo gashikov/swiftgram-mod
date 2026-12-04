@@ -318,7 +318,7 @@ final class GiftsListView: UIView {
                 case .collectionFull:
                     message = russian ? "Достигнут лимит в 256 подарков." : "The 256 gift limit has been reached."
                 case .fetchFailed:
-                    message = russian ? "Этот экземпляр не найден на устройстве. Проверьте ссылку; нужны ранее сохранённые данные." : "This exact gift is not stored on this device. Check the link and locally cached data."
+                    message = russian ? "Не удалось получить экземпляр. Проверьте ссылку и соединение." : "Could not retrieve the gift. Check the link and connection."
                 case .encodingFailed:
                     message = russian ? "Не удалось сохранить подарок на устройстве." : "Could not save the gift on this device."
                 }

@@ -1757,8 +1757,9 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         return self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
     }
     fileprivate var publicProfileLink: String? {
-        guard let name = self.peer.addressName, !name.isEmpty else { return nil }
-        return "https://t.me/" + name
+        if let name = self.peer.addressName, !name.isEmpty { return "https://t.me/" + name }
+        if case let .user(user) = self.peer, let phone = user.phone, !phone.isEmpty { return "https://t.me/+" + phone }
+        return nil
     }
     fileprivate var peerId: EnginePeer.Id { return self.peer.id }
     fileprivate var giftButtonFrame: CGRect { return self.previewGiftButton.frame }
@@ -2024,8 +2025,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         self.previewGiftViews.removeAll()
         self.shownPreviewGifts.removeAll()
         let enabled = SGSimpleSettings.shared.newLocalPremiumUI && self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
-        // The native QR screen has no extra management button.
-        self.previewGiftButton.isHidden = true
+        self.previewGiftButton.isHidden = !enabled || self.isStatic
         guard enabled else { return }
         for record in self.previewGifts.filter({ $0.pinned && $0.visibleInProfile }) {
             let imageView = UIImageView()

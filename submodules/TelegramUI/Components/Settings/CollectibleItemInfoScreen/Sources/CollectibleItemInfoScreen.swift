@@ -300,10 +300,11 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
             
             if component.initialData.isPreview {
                 let info = component.initialData.collectibleItemInfo
-                let date = stringForDate(timestamp: info.purchaseDate, strings: environment.strings)
-                let amount = formatTonAmountText(info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat)
                 let russian = environment.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                textText.setAttributedString(NSAttributedString(string: (russian ? "Дата добавления: " : "Date added: ") + date + "\n" + (russian ? "Пример цены (вымышленный): " : "Example price (fictional): ") + amount + " TON\n" + (russian ? "Предпросмотр не подтверждает владение." : "Preview does not confirm ownership."), font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
+                let missing = russian ? "Нет данных" : "No data"
+                let date = component.initialData.previewHasMetadata ? stringForDate(timestamp: info.purchaseDate, strings: environment.strings) : missing
+                let amount = component.initialData.previewHasMetadata ? formatTonAmountText(info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat) + " " + info.cryptoCurrency : missing
+                textText.setAttributedString(NSAttributedString(string: (russian ? "Дата: " : "Date: ") + date + "\n" + (russian ? "Цена: " : "Price: ") + amount + "\n" + (russian ? "Предпросмотр не подтверждает владение." : "Preview does not confirm ownership."), font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
             }
             let currencySymbolRange = (textText.string as NSString).range(of: "~")
             
@@ -694,11 +695,13 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
         fileprivate let peer: EnginePeer?
         fileprivate let subject: ResolvedSubject
         fileprivate let isPreview: Bool
+        fileprivate let previewHasMetadata: Bool
         
-        fileprivate init(peer: EnginePeer?, subject: ResolvedSubject, isPreview: Bool = false) {
+        fileprivate init(peer: EnginePeer?, subject: ResolvedSubject, isPreview: Bool = false, previewHasMetadata: Bool = false) {
             self.peer = peer
             self.subject = subject
             self.isPreview = isPreview
+            self.previewHasMetadata = previewHasMetadata
         }
         
         public var collectibleItemInfo: TelegramCollectibleItemInfo {
@@ -726,14 +729,15 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
         fatalError("init(coder:) has not been implemented")
     }
     
-    /// Construct a view-only preview without querying Fragment or implying server ownership.
-    public static func previewData(peer: EnginePeer?, value: String, isPhone: Bool, date: Int32, nanotons: Int64) -> InitialData {
+    /// Display supplied Fragment data, or explicitly show that it is unavailable.
+    /// This view-only card never establishes ownership.
+    public static func previewData(peer: EnginePeer?, value: String, isPhone: Bool, metadata: TelegramCollectibleItemInfo?) -> InitialData {
         let subject: TelegramCollectibleItemInfo.Subject = isPhone ? .phoneNumber(value) : .username(value)
-        let info = TelegramCollectibleItemInfo(subject: subject, purchaseDate: date, currency: "USD", currencyAmount: 0, cryptoCurrency: "TON", cryptoCurrencyAmount: nanotons, url: "")
+        let info = metadata ?? TelegramCollectibleItemInfo(subject: subject, purchaseDate: 0, currency: "", currencyAmount: 0, cryptoCurrency: "", cryptoCurrencyAmount: 0, url: "")
         if isPhone {
-            return InitialData(peer: peer, subject: .phoneNumber(ResolvedSubject.PhoneNumber(phoneNumber: value, info: info)), isPreview: true)
+            return InitialData(peer: peer, subject: .phoneNumber(ResolvedSubject.PhoneNumber(phoneNumber: value, info: info)), isPreview: true, previewHasMetadata: metadata != nil)
         } else {
-            return InitialData(peer: peer, subject: .username(ResolvedSubject.Username(username: value, info: info)), isPreview: true)
+            return InitialData(peer: peer, subject: .username(ResolvedSubject.Username(username: value, info: info)), isPreview: true, previewHasMetadata: metadata != nil)
         }
     }
 

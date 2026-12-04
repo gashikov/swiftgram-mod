@@ -658,7 +658,6 @@ public class SGSimpleSettings {
         guard compact.hasPrefix("+888"), compact.count >= 5, compact.count <= 16,
               compact.dropFirst().allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return false }
         UserDefaults.standard.set(compact, forKey: key)
-        _ = self.nexgramCollectiblePreviewMetadata(value: compact, isPhone: true, accountId: accountId)
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
         return true
     }
@@ -823,7 +822,6 @@ public class SGSimpleSettings {
         guard names.count < 100 else { return false }
         if !names.contains(where: { $0.lowercased() == name.lowercased() }) { names.append(name) }
         UserDefaults.standard.set(names, forKey: localAppearanceKey("localUsernames", accountId: accountId))
-        _ = self.nexgramCollectiblePreviewMetadata(value: name, isPhone: false, accountId: accountId)
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
         return true
     }

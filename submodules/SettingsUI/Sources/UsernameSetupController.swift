@@ -1,4 +1,5 @@
 import Foundation
+import SGSimpleSettings
 import UIKit
 import Display
 import SwiftSignalKit
@@ -17,13 +18,15 @@ private final class UsernameSetupControllerArguments {
     let activateLink: (String) -> Void
     let deactivateLink: (String) -> Void
     let openAuction: (String) -> Void
+    let addLocalUsername: () -> Void
 
-    init(updatePublicLinkText: @escaping (String?, String) -> Void, shareLink: @escaping () -> Void, activateLink: @escaping (String) -> Void, deactivateLink: @escaping (String) -> Void, openAuction: @escaping (String) -> Void) {
+    init(updatePublicLinkText: @escaping (String?, String) -> Void, shareLink: @escaping () -> Void, activateLink: @escaping (String) -> Void, deactivateLink: @escaping (String) -> Void, openAuction: @escaping (String) -> Void, addLocalUsername: @escaping () -> Void) {
         self.updatePublicLinkText = updatePublicLinkText
         self.shareLink = shareLink
         self.activateLink = activateLink
         self.deactivateLink = deactivateLink
         self.openAuction = openAuction
+        self.addLocalUsername = addLocalUsername
     }
 }
 
@@ -58,12 +61,13 @@ private enum UsernameSetupEntry: ItemListNodeEntry {
     case additionalLinkHeader(PresentationTheme, String)
     case additionalLink(PresentationTheme, TelegramPeerUsername, Int32, Bool)
     case additionalLinkInfo(PresentationTheme, String)
+    case addLocalUsername(PresentationTheme, String)
     
     var section: ItemListSectionId {
         switch self {
             case .publicLinkHeader, .editablePublicLink, .publicLinkStatus, .publicLinkInfo:
                 return UsernameSetupSection.link.rawValue
-            case .additionalLinkHeader, .additionalLink, .additionalLinkInfo:
+            case .additionalLinkHeader, .additionalLink, .additionalLinkInfo, .addLocalUsername:
                 return UsernameSetupSection.additional.rawValue
         }
     }
@@ -84,6 +88,8 @@ private enum UsernameSetupEntry: ItemListNodeEntry {
                 return .username(username.username)
             case .additionalLinkInfo:
                 return .index(5)
+            case .addLocalUsername:
+                return .index(6)
         }
     }
     
@@ -131,6 +137,9 @@ private enum UsernameSetupEntry: ItemListNodeEntry {
                 } else {
                     return false
                 }
+            case let .addLocalUsername(lhsTheme, lhsText):
+                if case let .addLocalUsername(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText { return true }
+                return false
         }
     }
     
@@ -184,7 +193,11 @@ private enum UsernameSetupEntry: ItemListNodeEntry {
             switch rhs {
             case .publicLinkHeader, .editablePublicLink, .publicLinkStatus, .publicLinkInfo, .additionalLinkHeader, .additionalLink, .additionalLinkInfo:
                 return false
+            case .addLocalUsername:
+                return true
             }
+        case .addLocalUsername:
+            return false
         }
     }
     
@@ -226,6 +239,8 @@ private enum UsernameSetupEntry: ItemListNodeEntry {
                 return ItemListActivityTextItem(displayActivity: displayActivity, presentationData: presentationData, text: text, color: textColor, linkAction: { _ in
                     arguments.openAuction(username)
                 }, sectionId: self.section)
+            case let .addLocalUsername(_, text):
+                return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: text, kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: arguments.addLocalUsername)
             case let .additionalLinkHeader(_, text):
                 return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
             case let .additionalLink(_, link, _, canToggleIsActive):
@@ -403,6 +418,10 @@ private func usernameSetupControllerEntries(presentationData: PresentationData, 
         }
     }
     
+    if mode == .account && SGSimpleSettings.shared.newLocalPremiumUI {
+        let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+        entries.append(.addLocalUsername(presentationData.theme, russian ? "Добавить коллекционный юзернейм" : "Add collectible username"))
+    }
     return entries
 }
 
@@ -420,6 +439,7 @@ public func usernameSetupController(context: AccountContext, mode: UsernameSetup
     
     var dismissImpl: (() -> Void)?
     var dismissInputImpl: (() -> Void)?
+    var presentLocalUsernameInput: (() -> Void)?
     var presentControllerImpl: ((ViewController, Any?) -> Void)?
     
     let actionsDisposable = DisposableSet()
@@ -537,6 +557,9 @@ public func usernameSetupController(context: AccountContext, mode: UsernameSetup
         dismissInputImpl?()
         
         context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: "https://fragment.com/username/\(username)", forceExternal: true, presentationData: context.sharedContext.currentPresentationData.with { $0 }, navigationController: nil, dismissInput: {})
+    }, addLocalUsername: {
+        dismissInputImpl?()
+        presentLocalUsernameInput?()
     })
     
     let temporaryOrder = Promise<[String]?>(nil)
@@ -616,6 +639,22 @@ public func usernameSetupController(context: AccountContext, mode: UsernameSetup
     }
     
     let controller = ItemListController(context: context, state: signal)
+    presentLocalUsernameInput = { [weak controller] in
+        guard let controller, mode == .account, SGSimpleSettings.shared.newLocalPremiumUI else { return }
+        let russian = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+        let alert = UIAlertController(title: russian ? "Добавить юзернейм" : "Add username", message: russian ? "Локальный предпросмотр не подтверждает владение." : "This local preview does not establish ownership.", preferredStyle: .alert)
+        alert.addTextField { $0.placeholder = "@username"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
+        alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: russian ? "Добавить" : "Add", style: .default, handler: { [weak alert, weak controller] _ in
+            let value = alert?.textFields?.first?.text ?? ""
+            if !SGSimpleSettings.shared.addNexgramLocalUsername(value, accountId: context.account.peerId.toInt64()) {
+                let error = UIAlertController(title: nil, message: russian ? "Неверное имя или достигнут лимит." : "Invalid username or limit reached.", preferredStyle: .alert)
+                error.addAction(UIAlertAction(title: "OK", style: .default))
+                controller?.present(error, animated: true)
+            }
+        }))
+        controller.present(alert, animated: true)
+    }
     controller.navigationPresentation = .modal
     controller.enableInteractiveDismiss = true
     

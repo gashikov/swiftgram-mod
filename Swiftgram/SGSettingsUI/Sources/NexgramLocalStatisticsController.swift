@@ -54,7 +54,7 @@ private enum NexgramStatisticsEntry: ItemListNodeEntry {
 
 /// Cached in this screen while it is open. Entering or pressing refresh starts
 /// one local Postbox snapshot, and changing the period reuses that snapshot.
-func nexgramLocalStatisticsController(context: AccountContext) -> ViewController {
+public func nexgramLocalStatisticsController(context: AccountContext) -> ViewController {
     let snapshot = Promise<NexgramLocalStatistics?>(nil)
     let period = ValuePromise<Int>(7, ignoreRepeated: true)
     let scan = MetaDisposable()

@@ -1,4 +1,17 @@
-# Device report — work in progress
+# Nexgram — current continuation status (after 50072099)
+
+All items remain open: no Xcode/iOS SDK or iPhone is available here. The following describes source work, not a verified build or completed acceptance.
+
+- [ ] **QR:** native settings QR stays on the left, back action moved right when the tab bar is hidden. The editor restores its local-gift management button; PNG export checks recognition of the actual public username or real phone link. Its faint background currently includes only local pinned visible gifts, not server pinned gifts; gift thumbnails are not tappable through the QR overlay. Layout, contrast, scanning, management and saving need device testing.
+- [ ] **Gifts:** exact uncached t.me/nft slug now attempts Telegram retrieval before saving; mismatch rejected. The catalog paginates public resale offers for a type, not all existing NFTs. Locally saved records and hidden labels are preserved, no clear action; actual model/pattern resources are not pinned for durable offline use and may disappear with cache eviction. Card behavior/network/large pagination need iOS testing.
+- [ ] **Usernames/+888:** local username add action is in the main username editor, additional names are the smaller clickable row, including when there is no main username. Local phone/card entry points check the current account. Metadata request for the selected value uses Telegram/Fragment data or explicitly says no data; ownership is not claimed. Live refresh and UI not tested on iOS.
+- [ ] **Statistics:** a profile action and a tab-shaped entry open the local statistics screen; it is not a true embedded swipeable profile pane. Text bars are not a graphical chart. Week/month, outgoing/incoming totals, media, active chats, ranking and refresh use locally indexed Postbox history and can be incomplete. Totals are overall, not filtered by period. One transaction scans history and may block the database; batch/cancel it. Snapshot is cached only while screen is open.
+- [ ] **Validation:** Linux swiftc parser and mocked storage/statistics harnesses, static checks and diff whitespace check only; they do not provide iOS typecheck/build or UI/network/device evidence. Test with real accounts, offline after cache eviction, QR camera, accessibility, Photos permissions, privacy settings and restarts.
+- [ ] **Publication:** user explicitly forbids assistant push or GitHub Actions. Deliver local work for user review only; user controls any test-branch push and workflow run.
+
+---
+
+# Historical device report — superseded by current status above
 
 Base: tested branch `nexgram-ipa-test`, commit `0c435bc8be29993bb795d40de6a54d5e20de2c48`. Scope: local display and account-scoped state only; do not represent local previews as ownership or fictitious metadata as real.
 

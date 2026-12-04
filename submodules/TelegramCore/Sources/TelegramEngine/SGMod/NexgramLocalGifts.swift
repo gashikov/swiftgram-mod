@@ -164,15 +164,23 @@ public func nexgramLocallyKnownUniqueGifts(account: Account) -> Signal<[StarGift
     }
 }
 
-/// Resolve only an exact locally cached instance; never contact Telegram here.
+/// Prefer an exact local instance; otherwise fetch this one public slug from Telegram.
 public func nexgramFetchAndSaveLocalGift(account: Account, input: String) -> Signal<NexgramLocalGiftSaveResult, NoError> {
     guard let slug = nexgramLocalGiftSlug(from: input) else {
         return .single(.invalidOrMismatchedSlug)
     }
     return nexgramLocallyKnownUniqueGifts(account: account)
     |> mapToSignal { gifts -> Signal<NexgramLocalGiftSaveResult, NoError> in
-        guard let gift = gifts.first(where: { $0.slug.lowercased() == slug.lowercased() }) else { return .single(.fetchFailed) }
-        return nexgramSaveLocalGift(account: account, requestedSlug: slug, gift: gift)
+        if let gift = gifts.first(where: { $0.slug.lowercased() == slug.lowercased() }) {
+            return nexgramSaveLocalGift(account: account, requestedSlug: slug, gift: gift)
+        }
+        return _internal_getUniqueStarGift(account: account, slug: slug)
+        |> map(Optional.init)
+        |> `catch` { _ -> Signal<StarGift.UniqueGift?, NoError> in .single(nil) }
+        |> mapToSignal { gift -> Signal<NexgramLocalGiftSaveResult, NoError> in
+            guard let gift else { return .single(.fetchFailed) }
+            return nexgramSaveLocalGift(account: account, requestedSlug: slug, gift: gift)
+        }
     }
 }
 

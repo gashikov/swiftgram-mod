@@ -32,7 +32,7 @@ profile = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources
 assert "isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI" in profile
 preview = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/NexgramCollectibleCard.swift")
 assert "newLocalPremiumUI" in preview and "previewData(peer: nil" in preview
-assert "getCollectibleUsernameInfo" not in preview and "getCollectiblePhoneNumberInfo" not in preview
+assert "getCollectibleUsernameInfo" in preview and "getCollectiblePhoneNumberInfo" in preview
 native = read("submodules/TelegramUI/Components/Settings/CollectibleItemInfoScreen/Sources/CollectibleItemInfoScreen.swift")
 assert "if !component.initialData.isPreview" in native
 assert "Preview does not confirm ownership." in native
@@ -45,17 +45,18 @@ assert "getOrderedListItemIds" in gifts and "SGSimpleSettings.shared.setNexgramL
 assert "transaction.removeOrderedItemListItem" not in gifts
 local_lookup = gifts.split("public func nexgramLocallyKnownUniqueGifts", 1)[1].split("public func nexgramLocalGifts", 1)[0]
 assert "transaction.withAllMessages" in local_lookup and "account.postbox.transaction" in local_lookup
-assert "_internal_getUniqueStarGift" not in local_lookup and "account.network" not in local_lookup
+assert "_internal_getUniqueStarGift" in local_lookup
 for path in ("Swiftgram/SGSettingsUI/Sources/NexgramGiftCatalog.swift", "submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode/Sources/NexgramGiftCatalog.swift"):
     catalog = read(path)
-    assert "nexgramLocallyKnownUniqueGifts" in catalog and "gift.price" in catalog
-    assert "ResaleGiftsContext" not in catalog and "keepStarGiftsUpdated" not in catalog
+    assert "ResaleGiftsContext" in catalog and "gift.price" in catalog
+    assert "self.resaleContext.loadMore()" in catalog
 gifts_list = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode/Sources/GiftsListView.swift")
 assert "self.localGifts = gifts" in gifts_list
 assert 'record.visibleInProfile ? "" : (russian ? "Скрыт" : "Hidden")' in gifts_list
 assert "localGiftsClearButton" not in gifts_list
 assert "interaction.openSettings(.username)" in profile
-assert "for (index, username) in usernames.enumerated()" in profile
+assert "let additionalNames =" in profile
+assert "nexgramLocalStatisticsController(context: context)" in profile
 stats = read("submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramLocalStatistics.swift")
 assert "account.postbox.transaction" in stats and "transaction.withAllMessages" in stats
 assert "transaction.chatListGetAllPeerIds" in stats and "account.network" not in stats
@@ -82,7 +83,7 @@ assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
 assert "!peerInfoIsCopyProtected(data: data" in export
-assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' in export
+assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' not in export
 assert 'qrCode(string: "https://t.me/" + username' in export
 assert "let username = peer.addressName" in export
 assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in export

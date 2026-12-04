@@ -6308,16 +6308,10 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             navigationFlags.isOwnStories = self.data?.peer?.id == self.context.account.peerId
             // MARK: Swiftgram
             var navigationSets = peerInfoNavigationButtonSets(navigationFlags)
-            if self.isSettings && !self.state.isEditing {
-                // Keep the native QR item on the trailing row, before the other controls.
-                navigationSets.normal.left.removeAll(where: { key in
-                    if case .qrCode = key { return true }
-                    return false
-                })
-                navigationSets.normal.right.insert(.qrCode, at: 0)
-                if SGSimpleSettings.shared.hideTabBar {
-                    navigationSets.normal.left = [.back]
-                }
+            if self.isSettings && !self.state.isEditing && SGSimpleSettings.shared.hideTabBar {
+                // The settings QR remains in the leading slot. Preserve a back action
+                // when the tab bar is hidden, using the trailing controls instead.
+                navigationSets.normal.right.insert(.back, at: 0)
             }
             //
             let showsPaneSet = self.paneSetLatch.update(fraction: effectiveAreaExpansionFraction)
