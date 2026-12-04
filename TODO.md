@@ -1,3 +1,10 @@
+# Device report: latest request (BUG-2 first)
+
+- [ ] BUG-2: settings navigation QR moved to the right; the requested native `ProfileQrCodeScreen` is not present in this repository (tree search found `ChatQrCodeScreen` and generic `QrCodeScreen`). Do not claim a native 1:1 profile screen exists; the current profile action still calls `makeChatQrCodeScreen`. Background behind the card, owner styling and actual device behavior remain unresolved.
+- [ ] BUG-1, BUG-3, BUG-4, BUG-5: see follow-up commits and current working tree; no device or Xcode available here.
+
+---
+
 # Nexgram — current continuation status after d835bec
 
 Source changes below have been parsed with Linux Swift and partially exercised with mocks; they have NOT been typechecked against the iOS SDK, built, or tested on a phone. Keep acceptance boxes open until an actual Xcode build and device tests.

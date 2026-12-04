@@ -86,7 +86,7 @@ assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
 assert "!peerInfoIsCopyProtected(data: data" in export
-assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' not in export
+assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' in export
 assert 'qrCode(string: "https://t.me/" + username' in export
 assert "let username = peer.addressName" in export
 assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in export
