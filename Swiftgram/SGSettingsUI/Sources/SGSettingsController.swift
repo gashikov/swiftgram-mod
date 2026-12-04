@@ -358,8 +358,6 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     } else {
         id.increment(1)
     }
-    entries.append(.header(id: id.count, section: .modStatistics, text: ru ? "Статистика" : "Statistics", badge: nil))
-    entries.append(.disclosure(id: id.count, section: .modStatistics, link: .nexgramStatistics, text: ru ? "Личная статистика" : "Personal statistics"))
     entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .modDeleted, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .nexgramDeletionAlerts, value: SGSimpleSettings.shared.nexgramDeletionAlertsEnabled(accountId: accountId), text: i18n("Nexgram.DeletionAlerts.Title", lang), enabled: true))

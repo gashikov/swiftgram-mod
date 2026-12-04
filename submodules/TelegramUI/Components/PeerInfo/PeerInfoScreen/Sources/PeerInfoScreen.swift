@@ -175,6 +175,7 @@ enum PeerInfoSettingsSection {
     // MARK: Swiftgram
     case swiftgram
     case swiftgramPro
+    case nexgramStatistics
     //
     case avatar
     case edit

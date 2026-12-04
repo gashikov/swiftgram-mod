@@ -1617,9 +1617,6 @@ func peerInfoScreenData(
                 var availablePanes = availablePanes
                 if isMyProfile {
                     availablePanes?.insert(.stories, at: 0)
-                    if peerView.peerId == context.account.peerId {
-                        availablePanes?.append(.nexgramStatistics)
-                    }
                     // Offer the local viewing collection even when Telegram reports no gifts.
                     // This is only for My Profile; it does not change server gift counts.
                     if let panes = availablePanes, profileGiftsContext != nil, !panes.contains(.gifts) {

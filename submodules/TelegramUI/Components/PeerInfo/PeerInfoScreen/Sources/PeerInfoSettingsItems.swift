@@ -264,6 +264,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         interaction.openSettings(.chatFolders)
     }))
     
+    let statisticsTitle = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Статистика" : "Statistics"
+    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 1001, text: statisticsTitle, icon: PresentationResourcesSettings.dataAndStorage, action: {
+        interaction.openSettings(.nexgramStatistics)
+    }))
     let notificationsWarning: Bool
     if let settings = data.globalSettings {
         notificationsWarning = shouldDisplayNotificationsPermissionWarning(status: settings.notificationAuthorizationStatus, suppressed:  settings.notificationWarningSuppressed)

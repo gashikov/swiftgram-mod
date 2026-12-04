@@ -203,3 +203,32 @@ final class NexgramStatisticsPaneNode: ASDisplayNode, PeerInfoPaneNode, UIScroll
     func updateSelectedMessages(animated: Bool) {}
     func ensureMessageIsVisible(id: EngineMessage.Id) {}
 }
+
+/// Hosts the existing statistics pane without changing its chart or data source.
+final class NexgramStatisticsScreen: ViewController {
+    private let context: AccountContext
+    private let statisticsNode: NexgramStatisticsPaneNode
+
+    init(context: AccountContext) {
+        self.context = context
+        self.statisticsNode = NexgramStatisticsPaneNode(context: context)
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        super.init(navigationBarPresentationData: NavigationBarPresentationData(presentationData: presentationData))
+        self.title = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Статистика" : "Statistics"
+    }
+
+    required init(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func loadDisplayNode() {
+        self.displayNode = ASDisplayNode()
+        self.displayNode.addSubnode(self.statisticsNode)
+        self.displayNodeDidLoad()
+    }
+
+    override func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
+        super.containerLayoutUpdated(layout, transition: transition)
+        let topInset = self.navigationLayout(layout: layout).navigationFrame.maxY
+        transition.updateFrame(node: self.statisticsNode, frame: CGRect(origin: .zero, size: layout.size))
+        self.statisticsNode.update(size: layout.size, topInset: topInset, sideInset: max(layout.safeInsets.left, layout.safeInsets.right), bottomInset: layout.intrinsicInsets.bottom, deviceMetrics: layout.deviceMetrics, visibleHeight: layout.size.height, isScrollingLockedAtTop: false, expandProgress: 1.0, navigationHeight: topInset, presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, synchronous: false, transition: transition)
+    }
+}

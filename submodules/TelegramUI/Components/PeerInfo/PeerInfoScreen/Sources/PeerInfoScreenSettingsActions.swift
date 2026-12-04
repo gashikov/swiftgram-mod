@@ -56,6 +56,8 @@ extension PeerInfoScreenNode {
         switch section {
         case .swiftgram:
             self.controller?.push(sgSettingsController(context: self.context))
+        case .nexgramStatistics:
+            push(NexgramStatisticsScreen(context: self.context))
         case .swiftgramPro:
             // The settings entry is not offered in this build.
             break
