@@ -1,3 +1,9 @@
+# Build failure reported after a026c2e
+
+- [ ] iOS build 47328316856 stopped at `PeerInfoScreen.swift:7344`: `preheatQrCode` not in scope. Added direct `import QrCode` and qualified the public function; the BUILD target already depends on `//submodules/QrCode`. Source checks and Linux syntax parsing are not an Xcode build: user must run a new build to confirm this fix and expose any subsequent errors. Do not push or launch Actions.
+
+---
+
 # Latest continuation from fa978e84 — device verification required
 
 - [ ] **Pinned local gifts:** settings and own profile now pass the same account-scoped `nexgramLocalGifts` subscription into the gifts cover, including when server gifts are empty. Unpin changes the pin flag, not collection membership; QR uses the same store. Verify live updates, ring positions, older records, account switching, and offline on iPhone. The inherited server-pinned source on QR still reads only its first page.

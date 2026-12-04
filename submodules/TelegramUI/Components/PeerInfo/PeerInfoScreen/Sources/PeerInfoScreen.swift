@@ -69,6 +69,7 @@ import PeerInfoAvatarListNode
 import PasswordSetupUI
 import CalendarMessageScreen
 import TooltipUI
+import QrCode
 import QrCodeUI
 import TranslateUI
 import ChatPresentationInterfaceState
@@ -7341,7 +7342,7 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         self.controllerNode.initialExpandPanes = false
         
         if self.isSettings {
-            preheatQrCode()
+            QrCode.preheatQrCode()
         }
     }
     

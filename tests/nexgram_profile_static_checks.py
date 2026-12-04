@@ -137,3 +137,8 @@ assert "UIColor(rgb: 0x000000)" in palette and "nexgramBlackProfileColor" in pal
 assert "Чёрный #000000" in appearance and "setLocalProfileColor(resolvedState.profileColor?.rawValue" in appearance
 
 assert "!self.temporary || self.token != nil" in qr
+
+# The preheater is public in QrCode (not QrCodeUI), and must be imported directly.
+assert "import QrCode\n" in export
+assert "QrCode.preheatQrCode()" in export
+assert '"//submodules/QrCode"' in read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD")
