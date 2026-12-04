@@ -1,4 +1,3 @@
-import SGSimpleSettings
 import Foundation
 import UIKit
 import TelegramCore
@@ -33,34 +32,10 @@ public class PeerNameColors: Equatable {
         private let _main: UIColor
         private let _secondary: UIColor?
         private let _tertiary: UIColor?
-        // MARK: Swiftgram
-        public var main: UIColor {
-            let currentSaturation = SGSimpleSettings.shared.accountColorsSaturation
-            if currentSaturation == 0 {
-                return _main
-            } else {
-                return _main.withReducedSaturation(CGFloat(currentSaturation) / 100.0)
-            }
-        }
-        
-        public var secondary: UIColor? {
-            let currentSaturation = SGSimpleSettings.shared.accountColorsSaturation
-            if currentSaturation == 0 {
-                return _secondary
-            } else {
-                return _secondary?.withReducedSaturation(CGFloat(currentSaturation) / 100.0)
-            }
-        }
-        
-        public var tertiary: UIColor? {
-            let currentSaturation = SGSimpleSettings.shared.accountColorsSaturation
-            if currentSaturation == 0 {
-                return _tertiary
-            } else {
-                return _tertiary?.withReducedSaturation(CGFloat(currentSaturation) / 100.0)
-            }
-        }
-        
+        public var main: UIColor { return _main }
+        public var secondary: UIColor? { return _secondary }
+        public var tertiary: UIColor? { return _tertiary }
+
         public init(main: UIColor, secondary: UIColor?, tertiary: UIColor?) {
             self._main = main
             self._secondary = secondary
@@ -388,22 +363,5 @@ public extension PeerCollectibleColor {
         } else {
             return nil
         }
-    }
-}
-
-// MARK: Swiftgram
-extension UIColor {
-    func withReducedSaturation(_ factor: CGFloat) -> UIColor {
-        var hue: CGFloat = 0
-        var saturation: CGFloat = 0
-        var brightness: CGFloat = 0
-        var alpha: CGFloat = 0
-
-        if self.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) {
-            let newSaturation = max(0, min(1, saturation * factor))
-            return UIColor(hue: hue, saturation: newSaturation, brightness: brightness, alpha: alpha)
-        }
-
-        return self
     }
 }

@@ -509,7 +509,8 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     
     if case let .user(peer) = data.peer {
         var colors: [PeerNameColors.Colors] = []
-        if let nameColor = peer.nameColor {
+        let ownLocalNameColor = peer.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI ? SGSimpleSettings.shared.localNameColor(accountId: peer.id.toInt64()).map { PeerColor.preset(PeerNameColor(rawValue: $0)) } : nil
+        if let nameColor = ownLocalNameColor ?? peer.nameColor {
             let nameColors: PeerNameColors.Colors
             switch nameColor {
             case let .preset(nameColor):
@@ -519,7 +520,8 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
             }
             colors.append(nameColors)
         }
-        if let profileColor = peer.effectiveProfileColor.flatMap({ context.peerNameColors.getProfile($0, dark: presentationData.theme.overallDarkAppearance, subject: .palette) }) {
+        let ownLocalProfileColor = peer.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI ? SGSimpleSettings.shared.localProfileColor(accountId: peer.id.toInt64()).map { PeerNameColor(rawValue: $0) } : nil
+        if let profileColor = (ownLocalProfileColor ?? peer.effectiveProfileColor).flatMap({ context.peerNameColors.getProfile($0, dark: presentationData.theme.overallDarkAppearance, subject: .palette) }) {
             colors.append(profileColor)
         }
         let colorImage = generateSettingsMenuPeerColorsLabelIcon(colors: colors)
