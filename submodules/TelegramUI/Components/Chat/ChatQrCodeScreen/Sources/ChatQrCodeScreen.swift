@@ -1932,6 +1932,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
             self.containerNode.view.addSubview(self.previewGiftButton)
             self.previewSettingsObserver = NotificationCenter.default.addObserver(forName: SGSimpleSettings.localPremiumUIChanged, object: nil, queue: .main, using: { [weak self] _ in
                 self?.updatePreviewGiftViews()
+                self?.updateLocalQrAppearance()
             })
             if !isStatic {
                 let serverGifts = ProfileGiftsContext(account: context.account, peerId: peer.id, limit: 36)
@@ -2009,6 +2010,26 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         self.serverGiftsDisposable?.dispose()
         if let observer = self.previewSettingsObserver { NotificationCenter.default.removeObserver(observer) }
         self.timer?.invalidate()
+    }
+
+    private func updateLocalQrAppearance() {
+        let accountId = self.context.account.peerId.toInt64()
+        guard self.peer.id == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else {
+            self.avatarNode.layer.borderWidth = 0
+            return
+        }
+        let dark = self.currentParams?.2 ?? self.context.sharedContext.currentPresentationData.with { $0 }.theme.overallDarkAppearance
+        let color: UIColor?
+        if let raw = SGSimpleSettings.shared.localProfileColor(accountId: accountId) {
+            color = self.context.peerNameColors.getProfile(PeerNameColor(rawValue: raw), dark: dark, subject: .palette).main
+        } else if let raw = SGSimpleSettings.shared.localNameColor(accountId: accountId) {
+            color = self.context.peerNameColors.get(PeerNameColor(rawValue: raw), dark: dark).main
+        } else {
+            color = nil
+        }
+        self.avatarNode.layer.borderWidth = color == nil ? 0 : 3.0
+        self.avatarNode.layer.borderColor = color?.cgColor
+        self.avatarNode.layer.cornerRadius = color == nil ? 0 : self.avatarNode.bounds.width / 2.0
     }
 
     @objc private func previewGiftButtonPressed() {
@@ -2403,6 +2424,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         
         // Over the card's centre, which is the band's beside iPhone Duo's side strip (the screen's elsewhere).
         transition.updateFrame(node: self.avatarNode, frame: CGRect(origin: CGPoint(x: self.sideInsets.left + floorToScreenPixels((bandWidth - avatarSize.width) / 2.0), y: codeBackgroundFrame.minY - floor(avatarSize.height * 0.7)), size: avatarSize))
+        self.updateLocalQrAppearance()
         self.layoutPreviewGiftViews()
         
         if let qrCodeSize = self.qrCodeSize {
