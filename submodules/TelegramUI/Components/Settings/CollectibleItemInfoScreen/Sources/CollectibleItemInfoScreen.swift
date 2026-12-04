@@ -303,8 +303,13 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                 let russian = environment.strings.baseLanguageCode.lowercased().hasPrefix("ru")
                 let missing = russian ? "Нет данных" : "No data"
                 let date = component.initialData.previewHasMetadata ? stringForDate(timestamp: info.purchaseDate, strings: environment.strings) : missing
-                let amount = component.initialData.previewHasMetadata ? formatTonAmountText(info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat) + " " + info.cryptoCurrency : missing
-                textText.setAttributedString(NSAttributedString(string: (russian ? "Дата: " : "Date: ") + date + "\n" + (russian ? "Цена: " : "Price: ") + amount + "\n" + (russian ? "Предпросмотр не подтверждает владение." : "Preview does not confirm ownership."), font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
+                var details = (russian ? "Дата: " : "Date: ") + date
+                if component.initialData.previewHasMetadata && !info.cryptoCurrency.isEmpty {
+                    let amount = formatTonAmountText(info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat) + " " + info.cryptoCurrency
+                    details += "\n" + (russian ? "Цена: " : "Price: ") + amount
+                }
+                details += "\n" + (russian ? "Предпросмотр не подтверждает владение." : "Preview does not confirm ownership.")
+                textText.setAttributedString(NSAttributedString(string: details, font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
             }
             let currencySymbolRange = (textText.string as NSString).range(of: "~")
             
