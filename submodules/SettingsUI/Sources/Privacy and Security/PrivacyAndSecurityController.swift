@@ -21,6 +21,8 @@ import AuthenticationServices
 import ChatTimerScreen
 import PasskeysScreen
 import ContextUI
+import SGSimpleSettings
+import SGStrings
 
 private final class PrivacyAndSecurityControllerArguments {
     let account: Account
@@ -47,6 +49,7 @@ private final class PrivacyAndSecurityControllerArguments {
     let openEmailSettings: (String?) -> Void
     let openMessagePrivacy: () -> Void
     let openGiftsPrivacy: () -> Void
+    var updateGhost: (Int32, Bool) -> Void = { _, _ in }
     
     init(account: Account, openBlockedUsers: @escaping () -> Void, openLastSeenPrivacy: @escaping () -> Void, openGroupsPrivacy: @escaping () -> Void, openVoiceCallPrivacy: @escaping () -> Void, openProfilePhotoPrivacy: @escaping () -> Void, openForwardPrivacy: @escaping () -> Void, openPhoneNumberPrivacy: @escaping () -> Void, openVoiceMessagePrivacy: @escaping () -> Void, openBioPrivacy: @escaping () -> Void, openBirthdayPrivacy: @escaping () -> Void, openSavedMusicPrivacy: @escaping () -> Void, openPasscode: @escaping () -> Void, openTwoStepVerification: @escaping (TwoStepVerificationAccessConfiguration?) -> Void, openPasskeys: @escaping () -> Void, openActiveSessions: @escaping () -> Void, toggleArchiveAndMuteNonContacts: @escaping (Bool) -> Void, setupAccountAutoremove: @escaping () -> Void, setupMessageAutoremove: @escaping () -> Void, openDataSettings: @escaping () -> Void, openBrowserSelection: @escaping () -> Void, openEmailSettings: @escaping (String?) -> Void, openMessagePrivacy: @escaping () -> Void, openGiftsPrivacy: @escaping () -> Void) {
         self.account = account
@@ -85,6 +88,7 @@ private enum PrivacyAndSecuritySection: Int32 {
     case dataSettings
     case loginEmail
     case linkHandling
+    case ghost
 }
 
 public enum PrivacyAndSecurityEntryTag: ItemListItemTag {
@@ -135,6 +139,9 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
     case dataSettings(PresentationTheme, String)
     case dataSettingsInfo(PresentationTheme, String)
     case openLinksIn(PresentationTheme, String, String)
+    case ghostHeader(String)
+    case ghostSwitch(Int32, String, Bool)
+    case ghostInfo(Int32, String)
     
     var section: ItemListSectionId {
         switch self {
@@ -152,6 +159,8 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
             return PrivacyAndSecuritySection.dataSettings.rawValue
         case .openLinksIn:
             return PrivacyAndSecuritySection.linkHandling.rawValue
+        case .ghostHeader, .ghostSwitch, .ghostInfo:
+            return PrivacyAndSecuritySection.ghost.rawValue
         }
     }
     
@@ -223,11 +232,24 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
                 return 32
             case .openLinksIn:
                 return 33
+            case .ghostHeader:
+                return 34
+            case let .ghostSwitch(id, _, _), let .ghostInfo(id, _):
+                return id
         }
     }
     
     static func ==(lhs: PrivacyAndSecurityEntry, rhs: PrivacyAndSecurityEntry) -> Bool {
         switch lhs {
+            case let .ghostHeader(text):
+                if case .ghostHeader(text) = rhs { return true }
+                return false
+            case let .ghostSwitch(id, text, value):
+                if case .ghostSwitch(id, text, value) = rhs { return true }
+                return false
+            case let .ghostInfo(id, text):
+                if case .ghostInfo(id, text) = rhs { return true }
+                return false
             case let .privacyHeader(lhsTheme, lhsText):
                 if case let .privacyHeader(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
                     return true
@@ -436,6 +458,14 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! PrivacyAndSecurityControllerArguments
         switch self {
+            case let .ghostHeader(text):
+                return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
+            case let .ghostSwitch(id, text, value):
+                return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: text, value: value, sectionId: self.section, style: .blocks, updated: { value in
+                    arguments.updateGhost(id, value)
+                })
+            case let .ghostInfo(_, text):
+                return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
             case let .privacyHeader(_, text):
                 return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
             case let .blockedPeers(_, text, value):
@@ -554,6 +584,7 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
 }
 
 private struct PrivacyAndSecurityControllerState: Equatable {
+    var ghostRevision: Int = 0
     var updatingAccountTimeoutValue: Int32? = nil
     var updatingAutomaticallyArchiveAndMuteNonContacts: Bool? = nil
     var updatingMessageAutoremoveTimeoutValue: Int32? = nil
@@ -824,6 +855,16 @@ private func privacyAndSecurityControllerEntries(
     
     entries.append(.openLinksIn(presentationData.theme, presentationData.strings.ChatSettings_OpenLinksIn, defaultWebBrowser))
 
+    let lang = presentationData.strings.baseLanguageCode
+    let ghost = SGSimpleSettings.shared
+    entries.append(.ghostHeader(i18n("Settings.Mod.Ghost.Header", lang)))
+    entries.append(.ghostSwitch(35, i18n("Settings.Mod.Ghost.All", lang), ghost.ghostReadReceipts && ghost.ghostTyping && ghost.ghostOnlineStatus && ghost.storyStealthMode && ghost.stealthViewOnce && ghost.ignoreProtectedContent))
+    entries.append(.ghostInfo(36, i18n("Settings.Mod.Ghost.All.Notice", lang)))
+    entries.append(.ghostSwitch(37, i18n("Settings.Mod.Ghost.ReadReceipts", lang), ghost.ghostReadReceipts))
+    entries.append(.ghostInfo(38, i18n("Settings.Mod.Ghost.ReadReceipts.Notice", lang)))
+    entries.append(.ghostSwitch(39, i18n("Settings.Mod.Ghost.Typing", lang), ghost.ghostTyping))
+    entries.append(.ghostSwitch(40, i18n("Settings.Mod.Ghost.OnlineStatus", lang), ghost.ghostOnlineStatus))
+    entries.append(.ghostInfo(41, i18n("Settings.Mod.Ghost.Notice", lang)))
     return entries
 }
 
@@ -1559,6 +1600,28 @@ public func privacyAndSecurityController(
         }))
     })
     
+    arguments.updateGhost = { id, value in
+        let ghost = SGSimpleSettings.shared
+        switch id {
+        case 35:
+            ghost.ghostReadReceipts = value
+            ghost.ghostTyping = value
+            ghost.ghostOnlineStatus = value
+            ghost.storyStealthMode = value
+            ghost.stealthViewOnce = value
+            ghost.ignoreProtectedContent = value
+        case 37: ghost.ghostReadReceipts = value
+        case 39: ghost.ghostTyping = value
+        case 40: ghost.ghostOnlineStatus = value
+        default: return
+        }
+        ghost.synchronizeShared()
+        updateState { state in
+            var state = state
+            state.ghostRevision += 1
+            return state
+        }
+    }
     actionsDisposable.add(context.engine.peers.managedUpdatedRecentPeers().start())
 
     actionsDisposable.add((privacySettingsPromise.get()

@@ -382,15 +382,6 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .modPremium, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .modPremium, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
-    entries.append(.header(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.Header", lang), badge: nil))
-    let sgGhostModeAll = SGSimpleSettings.shared.ghostReadReceipts && SGSimpleSettings.shared.ghostTyping && SGSimpleSettings.shared.ghostOnlineStatus && SGSimpleSettings.shared.storyStealthMode && SGSimpleSettings.shared.stealthViewOnce && SGSimpleSettings.shared.ignoreProtectedContent
-    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostModeAll, value: sgGhostModeAll, text: i18n("Settings.Mod.Ghost.All", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.All.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostReadReceipts, value: SGSimpleSettings.shared.ghostReadReceipts, text: i18n("Settings.Mod.Ghost.ReadReceipts", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.ReadReceipts.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostTyping, value: SGSimpleSettings.shared.ghostTyping, text: i18n("Settings.Mod.Ghost.Typing", lang), enabled: true))
-    entries.append(.toggle(id: id.count, section: .modGhost, settingName: .ghostOnlineStatus, value: SGSimpleSettings.shared.ghostOnlineStatus, text: i18n("Settings.Mod.Ghost.OnlineStatus", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .modGhost, text: i18n("Settings.Mod.Ghost.Notice", lang)))
     
     return filterSGItemListUIEntrires(entries: entries, by: state.searchQuery)
 }
