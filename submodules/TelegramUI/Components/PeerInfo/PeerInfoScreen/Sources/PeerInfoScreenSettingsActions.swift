@@ -163,15 +163,8 @@ extension PeerInfoScreenNode {
         case .language:
             push(LocalizationListController(context: self.context))
         case .premium:
-            if SGSimpleSettings.shared.newLocalPremiumUI, let parent = self.controller {
-                let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
-                let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                let screen = NexgramLocalPremiumController(russian: russian)
-                parent.present(UINavigationController(rootViewController: screen), animated: true)
-            } else {
-                let controller = self.context.sharedContext.makePremiumIntroController(context: self.context, source: .settings, forceDark: false, dismissed: nil)
-                self.controller?.push(controller)
-            }
+            let controller = self.context.sharedContext.makePremiumIntroController(context: self.context, source: .settings, forceDark: false, dismissed: nil)
+            self.controller?.push(controller)
         case .premiumGift:
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return
@@ -446,57 +439,4 @@ extension PeerInfoScreenNode {
             }
         }))
     }
-}
-
-// Presentation only: never changes Telegram's premium flag or entitlements.
-private final class NexgramLocalPremiumController: UIViewController {
-    private let russian: Bool
-    init(russian: Bool) {
-        self.russian = russian
-        super.init(nibName: nil, bundle: nil)
-        self.title = "Premium"
-    }
-    required init?(coder: NSCoder) { preconditionFailure() }
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        self.view.backgroundColor = .systemGroupedBackground
-        self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: self.russian ? "Закрыть" : "Close", style: .done, target: self, action: #selector(self.close))
-        let star = UILabel()
-        star.text = "★"
-        star.font = .systemFont(ofSize: 92.0, weight: .bold)
-        star.textColor = .systemPurple
-        star.textAlignment = .center
-        let title = UILabel()
-        title.text = self.russian ? "Оформление Premium" : "Premium appearance"
-        title.font = .preferredFont(forTextStyle: .title2)
-        title.textAlignment = .center
-        title.numberOfLines = 0
-        let description = UILabel()
-        description.text = self.russian ? "Предпросмотр оформления. Подписка, оплата и права Telegram Premium не изменены." : "Appearance preview. Your Telegram Premium subscription, payments and entitlements are unchanged."
-        description.font = .preferredFont(forTextStyle: .body)
-        description.textColor = .secondaryLabel
-        description.textAlignment = .center
-        description.numberOfLines = 0
-        let features = UILabel()
-        features.text = self.russian ? "★  Статус и оформление профиля\n★  Цвета и фон профиля\n★  Коллекция подарков для просмотра" : "★  Profile status and appearance\n★  Profile colors and background\n★  Gift viewing collection"
-        features.font = .preferredFont(forTextStyle: .body)
-        features.textAlignment = .left
-        features.numberOfLines = 0
-        if !UIAccessibility.isReduceMotionEnabled {
-            UIView.animate(withDuration: 1.6, delay: 0.0, options: [.autoreverse, .repeat, .allowUserInteraction], animations: {
-                star.transform = CGAffineTransform(scaleX: 1.08, y: 1.08)
-            })
-        }
-        let stack = UIStackView(arrangedSubviews: [star, title, features, description])
-        stack.axis = .vertical
-        stack.spacing = 20.0
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        self.view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerYAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor, constant: 28.0),
-            stack.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -28.0)
-        ])
-    }
-    @objc private func close() { self.dismiss(animated: true) }
 }

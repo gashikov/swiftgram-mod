@@ -18,6 +18,7 @@ import BundleIconComponent
 import BlurredBackgroundComponent
 import Markdown
 import InAppPurchaseManager
+import SGSimpleSettings
 import ConfettiEffect
 import TextFormat
 import InstantPageCache
@@ -43,6 +44,11 @@ public enum PremiumIntroEntryTag {
     case doNotHideAds
 }
 private let doNotHideAdsTag = GenericComponentViewTag()
+
+private func nexgramLocalPremiumPreview(_ screenContext: PremiumIntroScreen.ScreenContext, _ source: PremiumSource) -> Bool {
+    guard screenContext.context != nil, case .settings = source else { return false }
+    return SGSimpleSettings.shared.newLocalPremiumUI
+}
 
 public enum PremiumSource: Equatable {
     public static func == (lhs: PremiumSource, rhs: PremiumSource) -> Bool {
@@ -1600,6 +1606,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
     
     final class State: ComponentState {
         private let screenContext: PremiumIntroScreen.ScreenContext
+        fileprivate let localOnly: Bool
         private let present: (ViewController) -> Void
     
         var products: [PremiumProduct]?
@@ -1652,6 +1659,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
             present: @escaping (ViewController) -> Void
         ) {
             self.screenContext = screenContext
+            self.localOnly = nexgramLocalPremiumPreview(screenContext, source)
             self.present = present
             
             super.init()
@@ -1686,7 +1694,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                 self.peer = accountPeer
                 self.updated(transition: .immediate)
                 
-                if let identifier = source.identifier, isFirstTime {
+                if !self.localOnly, let identifier = source.identifier, isFirstTime {
                     var jsonString: String = "{"
                     jsonString += "\"source\": \"\(identifier)\","
                     
@@ -1707,7 +1715,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                 }
             })
             
-            if let context = screenContext.context {
+            if !self.localOnly, let context = screenContext.context {
                 let _ = updatePremiumPromoConfigurationOnce(account: context.account).start()
                 
                 let stickersKey: PostboxViewKey = .orderedItemList(id: Namespaces.OrderedItemList.CloudPremiumStickers)
@@ -1884,7 +1892,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
             let boldTextFont = Font.semibold(15.0)
             
             var link = ""
-            let textString: String
+            var textString: String
             if case .premiumGift = context.component.source {
                 textString = strings.Premium_PremiumGift_Description
             } else if case .emojiStatus = context.component.source {
@@ -1928,6 +1936,10 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                 }
             }
             
+            if state.localOnly {
+                let russian = strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                textString += "\n\n" + (russian ? "Локальный предпросмотр: подписка и функции сервера не изменяются." : "Local preview: your subscription and server features are unchanged.")
+            }
             let markdownAttributes = MarkdownAttributes(body: MarkdownAttributeSet(font: textFont, textColor: textColor), bold: MarkdownAttributeSet(font: boldTextFont, textColor: textColor), link: MarkdownAttributeSet(font: textFont, textColor: accentColor), linkAttribute: { contents in
                 return (TelegramTextAttributes.URL, contents)
             })
@@ -2193,7 +2205,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                         ))), false),
                         accessory: accountContext != nil ? .arrow : nil,
                         action: { [weak state] _ in
-                            guard let accountContext else {
+                            guard state?.localOnly != true, let accountContext else {
                                 return
                             }
                             var demoSubject: PremiumDemoScreen.Subject
@@ -2384,8 +2396,13 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                             backgroundColor: gradientColors[min(i, gradientColors.count - 1)],
                             iconName: perk.iconName
                         ))), false),
+                        accessory: state.localOnly ? .toggle(ListActionItemComponent.Toggle(style: .regular, isOn: accountContext.map { SGSimpleSettings.shared.nexgramLocalBusinessEnabled(perk.identifier, accountId: $0.account.peerId.toInt64()) } ?? false, action: { [weak state] value in
+                            guard let state, let accountContext else { return }
+                            SGSimpleSettings.shared.setNexgramLocalBusinessEnabled(value, feature: perk.identifier, accountId: accountContext.account.peerId.toInt64())
+                            state.updated(transition: .immediate)
+                        })) : nil,
                         action: { [weak state] _ in
-                            guard let accountContext else {
+                            guard state?.localOnly != true, let accountContext else {
                                 return
                             }
                             
@@ -2826,7 +2843,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                 
                 if case .business = context.component.mode {
                     layoutBusinessPerks()
-                    if context.component.isPremium == true {
+                    if context.component.isPremium == true && !state.localOnly {
                         layoutMoreBusinessPerks()
                         layoutAdsSettings()
                     }
@@ -3031,6 +3048,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
     final class State: ComponentState {
         private let screenContext: PremiumIntroScreen.ScreenContext
         private let source: PremiumSource
+        private let localOnly: Bool
         private let updateInProgress: (Bool) -> Void
         private let present: (ViewController) -> Void
         var navigationController: (() -> NavigationController?)?
@@ -3099,16 +3117,17 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
         ) {
             self.screenContext = screenContext
             self.source = source
+            self.localOnly = nexgramLocalPremiumPreview(screenContext, source)
             self.updateInProgress = updateInProgress
             self.present = present
             self.completion = completion
                         
             super.init()
             
-            self.validPurchases = screenContext.inAppPurchaseManager?.getReceiptPurchases() ?? []
+            self.validPurchases = self.localOnly ? [] : (screenContext.inAppPurchaseManager?.getReceiptPurchases() ?? [])
             
             let availableProducts: Signal<[InAppPurchaseManager.Product], NoError>
-            if let inAppPurchaseManager = screenContext.inAppPurchaseManager {
+            if !self.localOnly, let inAppPurchaseManager = screenContext.inAppPurchaseManager {
                 availableProducts = inAppPurchaseManager.availableProducts
             } else {
                 availableProducts = .single([])
@@ -3151,7 +3170,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 |> map { peer -> Bool in
                     return peer?.isPremium ?? false
                 }
-                promoConfiguration = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.PremiumPromo())
+                promoConfiguration = self.localOnly ? .single(PremiumPromoConfiguration.defaultValue) : context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.PremiumPromo())
             case .sharedContext:
                 isPremium = .single(false)
                 promoConfiguration = .single(PremiumPromoConfiguration.defaultValue)
@@ -3169,7 +3188,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                     
                     let hadProducts = strongSelf.products != nil
                     var products: [PremiumProduct] = []
-                    for option in promoConfiguration.premiumProductOptions {
+                    for option in (strongSelf.localOnly ? [] : promoConfiguration.premiumProductOptions) {
                         if let product = availableProducts.first(where: { $0.id == option.storeProductId }), product.isSubscription {
                             products.append(PremiumProduct(option: option, storeProduct: product))
                         } else {
@@ -3184,7 +3203,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                     if !hadProducts {
                         strongSelf.selectedProductId = strongSelf.products?.first?.id
                         
-                        if let context = screenContext.context {
+                        if !strongSelf.localOnly, let context = screenContext.context {
                             for (_, video) in promoConfiguration.videos {
                                 strongSelf.preloadDisposableSet.add(preloadVideoResource(postbox: context.account.postbox, userLocation: .other, userContentType: .video, resourceReference: .standalone(resource: video.resource), duration: 3.0).start())
                             }
@@ -3256,6 +3275,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
         }
 
         func buy() {
+            guard !self.localOnly else { return }
             guard !self.inProgress && !self.purchaseInFlight else {
                 return
             }

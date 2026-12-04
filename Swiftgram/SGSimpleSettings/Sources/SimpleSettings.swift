@@ -756,6 +756,15 @@ public class SGSimpleSettings {
         NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
     }
 
+    public func nexgramLocalBusinessEnabled(_ feature: String, accountId: Int64) -> Bool {
+        return UserDefaults.standard.bool(forKey: localAppearanceKey("business." + feature, accountId: accountId))
+    }
+
+    public func setNexgramLocalBusinessEnabled(_ value: Bool, feature: String, accountId: Int64) {
+        UserDefaults.standard.set(value, forKey: localAppearanceKey("business." + feature, accountId: accountId))
+        NotificationCenter.default.post(name: SGSimpleSettings.localPremiumUIChanged, object: nil)
+    }
+
     public func localProfileColor(accountId: Int64) -> Int32? {
         let value = UserDefaults.standard.object(forKey: localAppearanceKey("profileColor", accountId: accountId)) as? NSNumber
         // Ignore the retired synthetic black ID; do not erase existing stored data.

@@ -10,12 +10,16 @@ let black = SGSimpleSettings.nexgramBlackProfileColor
 if CommandLine.arguments.last == "write" {
     settings.setLocalProfileColor(black, accountId: account)
     settings.setLocalProfileColor(0, accountId: other)
+    settings.setNexgramLocalBusinessEnabled(true, feature: "businessHours", accountId: account)
+    precondition(!settings.nexgramLocalBusinessEnabled("businessHours", accountId: other))
     precondition(settings.localProfileColor(accountId: account) == nil)
     precondition(settings.localProfileColor(accountId: other) == 0)
     precondition(UserDefaults.standard.synchronize())
     print("Appearance write: retired black is ignored and zero remains a setting.")
 } else {
     precondition(settings.localProfileColor(accountId: account) == nil, "retired black must not resolve after restart")
+    precondition(settings.nexgramLocalBusinessEnabled("businessHours", accountId: account))
+    precondition(!settings.nexgramLocalBusinessEnabled("businessHours", accountId: other))
     precondition(settings.localProfileColor(accountId: other) == 0, "zero is a setting, not nil")
     let palette = PeerNameColors.defaultValue
     precondition(palette.get(PeerNameColor(rawValue: 5)).main.rgb == 0x368ad1)

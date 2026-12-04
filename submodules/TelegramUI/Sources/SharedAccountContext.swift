@@ -2901,7 +2901,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func makeBusinessSetupScreen(context: AccountContext) -> ViewController {
-        return PremiumIntroScreen(context: context, mode: .business, source: .settings, modal: false, forceDark: false)
+        return PremiumIntroScreen(context: context, mode: .business, source: .settings, modal: false, forceDark: false, forceHasPremium: SGSimpleSettings.shared.newLocalPremiumUI)
     }
     
     public func makeChatbotSetupScreen(context: AccountContext, initialData: ChatbotSetupScreenInitialData) -> ViewController {
@@ -3091,7 +3091,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         if case .settings = source {
             modal = false
         }
-        let controller = PremiumIntroScreen(context: context, source: self.mapIntroSource(source: source), modal: modal, forceDark: forceDark)
+        let localPreview: Bool
+        if case .settings = source { localPreview = SGSimpleSettings.shared.newLocalPremiumUI } else { localPreview = false }
+        let controller = PremiumIntroScreen(context: context, source: self.mapIntroSource(source: source), modal: modal, forceDark: forceDark, forceHasPremium: localPreview)
         controller.wasDismissed = dismissed
         return controller
     }

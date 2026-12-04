@@ -49,7 +49,8 @@ filegroup(
 )
 
 sgdeps = [
-    "//Swiftgram/SGStrings:SGStrings"
+    "//Swiftgram/SGStrings:SGStrings",
+    "//Swiftgram/SGSimpleSettings:SGSimpleSettings"
 ]
 
 swift_library(
