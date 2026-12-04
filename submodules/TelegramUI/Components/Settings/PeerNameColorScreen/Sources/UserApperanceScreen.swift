@@ -1419,7 +1419,18 @@ final class UserAppearanceScreenComponent: Component {
                                             return
                                         }
                                         self.selectedProfileGift = nil
-                                        self.updatedPeerProfileColor = value
+                                        var selectedColor = value
+                                        if self.nexgramLocalMode {
+                                            let swatch = component.context.peerNameColors.getProfile(value, dark: environment.theme.overallDarkAppearance, subject: .palette).main
+                                            var red: CGFloat = 1.0
+                                            var green: CGFloat = 1.0
+                                            var blue: CGFloat = 1.0
+                                            var alpha: CGFloat = 0.0
+                                            if swatch.getRed(&red, green: &green, blue: &blue, alpha: &alpha), red == 0.0, green == 0.0, blue == 0.0, alpha == 1.0 {
+                                                selectedColor = PeerNameColor(rawValue: SGSimpleSettings.nexgramBlackProfileColor)
+                                            }
+                                        }
+                                        self.updatedPeerProfileColor = selectedColor
                                         if case .starGift = resolvedState.emojiStatus?.content {
                                             self.updatedPeerStatus = .some(nil)
                                         }
@@ -1452,7 +1463,31 @@ final class UserAppearanceScreenComponent: Component {
                                 },
                                 tag: addIconsTag
                             )))
-                        ],
+                        ] + (self.nexgramLocalMode ? [
+                            AnyComponentWithIdentity(id: 2, component: AnyComponent(ListActionItemComponent(
+                                theme: environment.theme,
+                                style: .glass,
+                                title: AnyComponent(MultilineTextComponent(
+                                    text: .plain(NSAttributedString(
+                                        string: (resolvedState.profileColor?.rawValue == SGSimpleSettings.nexgramBlackProfileColor ? "✓ " : "") + (appearanceRussian ? "Чёрный #000000" : "Black #000000"),
+                                        font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
+                                        textColor: environment.theme.list.itemPrimaryTextColor
+                                    )),
+                                    maximumNumberOfLines: 0
+                                )),
+                                icon: nil,
+                                accessory: nil,
+                                action: { [weak self] _ in
+                                    guard let self, let resolvedState = self.resolveState() else { return }
+                                    self.selectedProfileGift = nil
+                                    self.updatedPeerProfileColor = PeerNameColor(rawValue: SGSimpleSettings.nexgramBlackProfileColor)
+                                    if case .starGift = resolvedState.emojiStatus?.content {
+                                        self.updatedPeerStatus = .some(nil)
+                                    }
+                                    self.state?.updated(transition: .spring(duration: 0.4))
+                                }
+                            )))
+                        ] : []),
                         displaySeparators: true,
                         extendsItemHighlightToSection: false
                     )),
