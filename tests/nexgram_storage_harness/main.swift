@@ -44,6 +44,11 @@ precondition(raw.map { ($0["gift"] as! [String: Any])["slug"] as! String } == ["
 precondition(read() == migrated && read() == migrated) // repeated starts do not re-import
 precondition(boolean(nexgramSetLocalGiftPinned(account: account, slug: "duck-1", pinned: true)))
 precondition(read().filter { $0.pinned }.count == 2)
+precondition(boolean(nexgramSetLocalGiftPinned(account: account, slug: "duck-1", pinned: false)))
+let afterUnpin = read()
+precondition(afterUnpin.count == 2 && afterUnpin.first(where: { $0.gift.slug == "Duck-1" })?.pinned == false)
+precondition(afterUnpin.filter { $0.pinned }.map { $0.gift.slug } == ["Duck-2"])
+print("Pin/unpin preserves both collection records and removes only the chosen pin.")
 let _ = nexgramRemoveLocalGift(account: account, slug: "duck-1").start()
 precondition(read() == [second] && read() == [second]) // legacy backup never resurrects removed item
 precondition(account.postbox.tx.entries.count == 2)
