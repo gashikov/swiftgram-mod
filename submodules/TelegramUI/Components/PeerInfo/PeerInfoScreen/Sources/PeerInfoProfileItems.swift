@@ -1,6 +1,5 @@
 import SGSimpleSettings // MARK: Swiftgram
 import SGStrings
-import SGSettingsUI
 import Foundation
 import UIKit
 import Display
@@ -287,14 +286,6 @@ func infoItems(
                 ))
             }
         }
-        if isMyProfile && user.id == context.account.peerId {
-            let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-            items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 14910, text: russian ? "Статистика" : "Statistics", color: .accent, action: {
-                guard let controller = interaction.getController() else { return }
-                controller.push(nexgramLocalStatisticsController(context: context))
-            }))
-        }
-
         if let cachedData = data.cachedData as? CachedUserData {
             if let birthday = cachedData.birthday {
                 let isBirthdayToday = hasBirthdayToday(birthday: birthday)

@@ -1,4 +1,16 @@
-# Nexgram — current continuation status (after 50072099)
+# Nexgram — current continuation status after d835bec
+
+Source changes below have been parsed with Linux Swift and partially exercised with mocks; they have NOT been typechecked against the iOS SDK, built, or tested on a phone. Keep acceptance boxes open until an actual Xcode build and device tests.
+
+- [ ] **Statistics:** added a real `nexgramStatistics` profile pane, not the previous tab-shaped navigation action. It draws stacked incoming/outgoing bars, provides week/month selection, counts period messages and active chats, lists outgoing media over all available history and ranks outgoing chats. It scans only the available local chat-list history, so numbers may be incomplete; the full scan is still one Postbox transaction and may block a large account. Screenshot, scroll, accessibility, theme and period behavior need iOS validation.
+- [ ] **Offline gifts:** on successful local save, fetch and persist only that gift's model and pattern in the private account directory; restore them to MediaBox when local gifts are read. A bounded queue attempts to backfill older saved records (once per app run); re-add to retry sooner. If fetch fails, times out or attributes are incomplete, the record is retained but the user is explicitly told the media is not yet available offline. Remove the backup when removing the record; disk operations and removal are serialized. This implementation and cache-eviction behavior require real iOS/network/restart testing. A full catalogue is never downloaded for this purpose.
+- [ ] **QR:** in addition to visible locally pinned gifts, the editor uses visible pinned server gifts from the first profile-gifts page and creates transparent hit targets to open the corresponding local or server card; static PNG includes the same decorations. Hidden gifts are filtered. The server source is the first 36 results, so it is not proven that every pinned item is present on unusual accounts. Neither tapping, scans nor export has been device-tested.
+- [ ] **Other acceptance:** public link fetch now has a timeout; username/+888 details and catalog pagination from previous continuation still require iOS UI/network testing. The catalogue shows public resale listings, not every NFT. No ownership is inferred.
+- [ ] **Validation/publishing:** Linux Swift syntax parsing, static checks, and mocked gift-storage/offline-media/statistics harnesses are not iOS typecheck, real Postbox/MediaBox tests or Xcode/phone tests. Do not push or launch GitHub Actions; user explicitly reserves publication and final device test.
+
+---
+
+# Historical continuation status after 50072099 (superseded above)
 
 All items remain open: no Xcode/iOS SDK or iPhone is available here. The following describes source work, not a verified build or completed acceptance.
 

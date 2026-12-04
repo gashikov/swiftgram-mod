@@ -909,6 +909,9 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
             qrContentNode.openPreviewGift = { [weak self] record in
                 self?.openPreviewGift(record)
             }
+            qrContentNode.openServerGift = { [weak self] gift in
+                self?.openServerGift(gift)
+            }
         }
         
         self.backgroundColor = nil
@@ -1278,6 +1281,28 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
         guard let controller = self.controller, let content = self.contentNode as? QrContentNode,
               content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
         controller.present(nexgramLocalGiftViewScreen(context: self.context, record: record), in: .window(.root))
+    }
+
+    private func openServerGift(_ gift: ProfileGiftsContext.State.StarGift) {
+        guard let controller = self.controller, let content = self.contentNode as? QrContentNode,
+              content.peerId == self.context.account.peerId, let gifts = content.serverGiftsContext else { return }
+        let screen = GiftViewScreen(
+            context: self.context,
+            subject: .profileGift(self.context.account.peerId, gift),
+            profileGiftsContext: gifts,
+            updateSavedToProfile: { reference, added in gifts.updateStarGiftAddedToProfile(reference: reference, added: added) },
+            convertToStars: { reference in gifts.convertStarGift(reference: reference) },
+            dropOriginalDetails: { reference in gifts.dropOriginalDetails(reference: reference) },
+            transferGift: { prepaid, reference, peerId in gifts.transferStarGift(prepaid: prepaid, reference: reference, peerId: peerId) },
+            upgradeGift: { formId, reference, keepOriginal in gifts.upgradeStarGift(formId: formId, reference: reference, keepOriginalInfo: keepOriginal) },
+            buyGift: { slug, peerId, price, hideName, text, entities in gifts.buyStarGift(slug: slug, peerId: peerId, price: price, hideName: hideName, text: text, entities: entities) },
+            updateResellStars: { reference, price in gifts.updateStarGiftResellPrice(reference: reference, price: price) },
+            togglePinnedToTop: { reference, pinned in
+                gifts.updateStarGiftPinnedToTop(reference: reference, pinnedToTop: pinned)
+                return true
+            }
+        )
+        controller.present(screen, in: .window(.root))
     }
 
     private func doneButtonPressed() {
@@ -1743,16 +1768,25 @@ private protocol ContentNode: ASDisplayNode {
     var sideInsets: UIEdgeInsets { get set }
 }
 
+private enum QrDisplayedGift {
+    case local(NexgramLocalGift)
+    case server(ProfileGiftsContext.State.StarGift)
+}
+
 private class QrContentNode: ASDisplayNode, ContentNode {
     private let context: AccountContext
     private var peer: EnginePeer
     private var avatarPeerDisposable: Disposable?
     private var previewGiftsDisposable: Disposable?
+    private var serverGiftsDisposable: Disposable?
+    fileprivate var serverGiftsContext: ProfileGiftsContext?
+    fileprivate var serverPreviewGifts: [ProfileGiftsContext.State.StarGift] = []
+    fileprivate var openServerGift: ((ProfileGiftsContext.State.StarGift) -> Void)?
     private var previewSettingsObserver: NSObjectProtocol?
     fileprivate var previewGifts: [NexgramLocalGift] = []
     fileprivate var managePreviewGifts: (() -> Void)?
     fileprivate var openPreviewGift: ((NexgramLocalGift) -> Void)?
-    private var shownPreviewGifts: [NexgramLocalGift] = []
+    private var shownPreviewGifts: [QrDisplayedGift] = []
     fileprivate var isLocalProfilePreview: Bool {
         return self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
     }
@@ -1764,6 +1798,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     fileprivate var peerId: EnginePeer.Id { return self.peer.id }
     fileprivate var giftButtonFrame: CGRect { return self.previewGiftButton.frame }
     private var previewGiftViews: [UIView] = []
+    private var previewGiftHitViews: [UIButton] = []
     private let previewGiftButton = UIButton(type: .system)
     private let threadId: Int64?
     private let isStatic: Bool
@@ -1941,6 +1976,15 @@ private class QrContentNode: ASDisplayNode, ContentNode {
             self.previewSettingsObserver = NotificationCenter.default.addObserver(forName: SGSimpleSettings.localPremiumUIChanged, object: nil, queue: .main, using: { [weak self] _ in
                 self?.updatePreviewGiftViews()
             })
+            if !isStatic {
+                let serverGifts = ProfileGiftsContext(account: context.account, peerId: peer.id, limit: 36)
+                self.serverGiftsContext = serverGifts
+                self.serverGiftsDisposable = (serverGifts.state |> deliverOnMainQueue).start(next: { [weak self] state in
+                    guard let self else { return }
+                    self.serverPreviewGifts = state.gifts.filter { $0.pinnedToTop && $0.savedToProfile }
+                    self.updatePreviewGiftViews()
+                })
+            }
             self.previewGiftsDisposable = (nexgramLocalGifts(account: context.account) |> deliverOnMainQueue).start(next: { [weak self] gifts in
                 guard let self else { return }
                 self.previewGifts = gifts
@@ -2004,6 +2048,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     deinit {
         self.avatarPeerDisposable?.dispose()
         self.previewGiftsDisposable?.dispose()
+        self.serverGiftsDisposable?.dispose()
         if let observer = self.previewSettingsObserver { NotificationCenter.default.removeObserver(observer) }
         self.timer?.invalidate()
     }
@@ -2013,43 +2058,75 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         self.managePreviewGifts?()
     }
 
-    @objc private func previewGiftTapped(_ recognizer: UITapGestureRecognizer) {
-        guard !self.isStatic, let index = recognizer.view?.tag, self.shownPreviewGifts.indices.contains(index),
-              SGSimpleSettings.shared.newLocalPremiumUI, self.peer.id == self.context.account.peerId else { return }
-        self.openPreviewGift?(self.shownPreviewGifts[index])
+    @objc private func previewGiftTapped(_ sender: UIButton) {
+        guard !self.isStatic, self.shownPreviewGifts.indices.contains(sender.tag), self.peer.id == self.context.account.peerId else { return }
+        switch self.shownPreviewGifts[sender.tag] {
+        case let .local(record): self.openPreviewGift?(record)
+        case let .server(gift): self.openServerGift?(gift)
+        }
     }
 
-    // Use only thumbnails embedded in the stored record; no media fetch is started here.
+    // Embedded thumbnails decorate the white card underneath the QR glyphs.
     private func updatePreviewGiftViews() {
         for view in self.previewGiftViews { view.removeFromSuperview() }
+        for view in self.previewGiftHitViews { view.removeFromSuperview() }
         self.previewGiftViews.removeAll()
+        self.previewGiftHitViews.removeAll()
         self.shownPreviewGifts.removeAll()
-        let enabled = SGSimpleSettings.shared.newLocalPremiumUI && self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
-        self.previewGiftButton.isHidden = !enabled || self.isStatic
-        guard enabled else { return }
-        for record in self.previewGifts.filter({ $0.pinned && $0.visibleInProfile }) {
+        let own = self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
+        let localEnabled = SGSimpleSettings.shared.newLocalPremiumUI && own
+        self.previewGiftButton.isHidden = !localEnabled || self.isStatic
+        guard own else { return }
+        var displayed = self.serverPreviewGifts.map { QrDisplayedGift.server($0) }
+        if localEnabled {
+            let serverSlugs = Set(self.serverPreviewGifts.compactMap { gift -> String? in
+                if case let .unique(unique) = gift.gift { return unique.slug.lowercased() }
+                return nil
+            })
+            displayed += self.previewGifts.filter { $0.pinned && $0.visibleInProfile && !serverSlugs.contains($0.gift.slug.lowercased()) }.map { .local($0) }
+        }
+        for gift in displayed {
+            var title = "Gift"
+            var mediaFile: TelegramMediaFile?
+            switch gift {
+            case let .local(record):
+                title = record.gift.title + " #\(record.gift.number)"
+                for attribute in record.gift.attributes {
+                    if case let .model(_, file, _, _) = attribute { mediaFile = file; break }
+                }
+            case let .server(record):
+                switch record.gift {
+                case let .unique(unique):
+                    title = unique.title + " #\(unique.number)"
+                    for attribute in unique.attributes {
+                        if case let .model(_, file, _, _) = attribute { mediaFile = file; break }
+                    }
+                case let .generic(generic):
+                    title = generic.title ?? "Gift"
+                    mediaFile = generic.file
+                }
+            }
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
             imageView.isUserInteractionEnabled = false
             imageView.alpha = 0.12
-            imageView.tag = self.shownPreviewGifts.count
-            self.shownPreviewGifts.append(record)
-            if !self.isStatic { imageView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.previewGiftTapped(_:)))) }
-            imageView.accessibilityLabel = record.gift.title + " #\(record.gift.number)"
-            for attribute in record.gift.attributes {
-                if case let .model(_, file, _, _) = attribute, let data = file.immediateThumbnailData, let decoded = decodeTinyThumbnail(data: data), let image = UIImage(data: decoded) {
-                    imageView.image = image
-                    break
-                }
+            if let data = mediaFile?.immediateThumbnailData, let decoded = decodeTinyThumbnail(data: data), let image = UIImage(data: decoded) {
+                imageView.image = image
+            } else if #available(iOS 13.0, *) {
+                imageView.image = UIImage(systemName: "gift.fill")
+                imageView.tintColor = .darkGray
             }
-            if imageView.image == nil {
-                if #available(iOS 13.0, *) { imageView.image = UIImage(systemName: "gift.fill") }
-                imageView.tintColor = .white
-            }
-            // A faint decoration sits on the white card under the actual QR glyphs.
-            // Keep it translucent; real-device scanning still needs verification.
+            self.shownPreviewGifts.append(gift)
             self.containerNode.view.insertSubview(imageView, belowSubview: self.codeForegroundNode.view)
             self.previewGiftViews.append(imageView)
+            if !self.isStatic {
+                let button = UIButton(type: .custom)
+                button.tag = self.shownPreviewGifts.count - 1
+                button.accessibilityLabel = title
+                button.addTarget(self, action: #selector(self.previewGiftTapped(_:)), for: .touchUpInside)
+                self.containerNode.view.addSubview(button)
+                self.previewGiftHitViews.append(button)
+            }
         }
         self.containerNode.view.bringSubviewToFront(self.previewGiftButton)
         self.layoutPreviewGiftViews()
@@ -2067,6 +2144,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
             let x = card.midX + (index % 2 == 0 ? -1.0 : 1.0) * imageSize.width * 0.23
             let y = card.minY + self.codeImageNode.frame.minY + imageSize.height * CGFloat(row + 1) / CGFloat(rows + 1)
             view.frame = CGRect(x: x - iconSize / 2.0, y: y - iconSize / 2.0, width: iconSize, height: iconSize)
+            if self.previewGiftHitViews.indices.contains(index) { self.previewGiftHitViews[index].frame = view.frame }
         }
         self.previewGiftButton.frame = CGRect(x: avatarFrame.maxX + 8.0, y: avatarFrame.maxY - 34.0, width: 34.0, height: 34.0)
     }
@@ -2170,6 +2248,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         
         let copyNode = QrContentNode(context: self.context, peer: self.peer, threadId: self.threadId, isStatic: true, temporary: false)
         copyNode.previewGifts = self.previewGifts
+        copyNode.serverPreviewGifts = self.serverPreviewGifts
         copyNode.updatePreviewGiftViews()
         if let token = self.token {
             copyNode.setContactToken(token, animated: false)

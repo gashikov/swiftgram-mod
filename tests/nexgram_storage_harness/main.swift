@@ -1,3 +1,10 @@
+// Media/network persistence is exercised separately on iOS, not in this mock.
+var canSaveOfflineMedia = true
+func nexgramPrepareOfflineGiftMedia(account: Account, gift: StarGift.UniqueGift) -> Signal<Bool, NoError> { .single(canSaveOfflineMedia) }
+func nexgramRestoreOfflineGiftMedia(account: Account, gift: StarGift.UniqueGift) {}
+func nexgramRemoveOfflineGiftMedia(account: Account, slug: String) {}
+func nexgramScheduleOfflineGiftBackfill(account: Account, gift: StarGift.UniqueGift) {}
+
 import Foundation
 import Postbox
 import SwiftSignalKit
@@ -100,3 +107,12 @@ var wrongResult: NexgramLocalGiftSaveResult?
 let _ = nexgramFetchAndSaveLocalGift(account: cachedAccount, input: "WrongDuck-2").start(next: { wrongResult = $0 })
 if case .invalidOrMismatchedSlug? = wrongResult {} else { preconditionFailure("wrong fetched slug must be rejected") }
 print("Gift lookup harness passed: local, remote, missing and mismatched slugs; Postbox and network are mocks.")
+
+canSaveOfflineMedia = false
+var noMediaResult: NexgramLocalGiftSaveResult?
+let _ = nexgramSaveLocalGift(account: cachedAccount, requestedSlug: "OfflineDuck-4", gift: .init("OfflineDuck-4", 4)).start(next: { noMediaResult = $0 })
+if case .savedWithoutOfflineMedia? = noMediaResult {} else { preconditionFailure("media failure must be reported distinctly") }
+var savedWithoutMedia: [NexgramLocalGift] = []
+let _ = nexgramLocalGifts(account: cachedAccount).start(next: { savedWithoutMedia = $0 })
+precondition(savedWithoutMedia.contains(where: { $0.gift.slug == "OfflineDuck-4" }), "metadata remains available even if media fetch fails")
+print("Partial save is reported and retains the record; media fetch is mocked.")

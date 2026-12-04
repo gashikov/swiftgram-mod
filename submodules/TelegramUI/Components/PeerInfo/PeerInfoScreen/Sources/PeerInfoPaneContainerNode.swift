@@ -1,5 +1,4 @@
 import Foundation
-import SGSettingsUI
 import UIKit
 import AsyncDisplayKit
 import Display
@@ -449,6 +448,10 @@ private final class PeerInfoPendingPane {
         var captureProtected = peerInfoIsCopyProtected(data: data, sharedMediaFromForumTopic: sharedMediaFromForumTopic)
         let paneNode: PeerInfoPaneNode
         switch key {
+        case .nexgramStatistics:
+            let statisticsPane = NexgramStatisticsPaneNode(context: context)
+            statisticsPane.paneDidScroll = paneDidScroll
+            paneNode = statisticsPane
         case .gifts:
             var canManage = false
             var canGift = true
@@ -1332,6 +1335,8 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
                         canReorder = true
                     case .polls:
                         content = .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.PeerInfo_PanePolls, entities: [], enableAnimations: false))
+                    case .nexgramStatistics:
+                        content = .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Статистика" : "Statistics", entities: [], enableAnimations: false))
                     }
                     
                     return HorizontalTabsComponent.Tab(
@@ -1378,17 +1383,7 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
                         } : nil,
                         deleteAction: nil
                     )
-                } + (self.peerId == self.context.account.peerId && !self.isMediaOnly ? [
-                    HorizontalTabsComponent.Tab(
-                        id: AnyHashable("nexgram-profile-statistics"),
-                        content: .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Статистика" : "Statistics", entities: [], enableAnimations: false)),
-                        badge: nil,
-                        action: { [weak self] in
-                            guard let self, self.peerId == self.context.account.peerId else { return }
-                            self.parentController?.push(nexgramLocalStatisticsController(context: self.context))
-                        }
-                    )
-                ] : []),
+                },
                 selectedTab: self.currentPaneKey.flatMap { HorizontalTabsComponent.Tab.Id($0) },
                 isEditing: false,
                 layout: .fit,

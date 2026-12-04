@@ -23,6 +23,8 @@ public enum PeerInfoPaneKey: Int32 {
     case similarChannels
     case similarBots
     case storyArchive
+    // Local statistics is intentionally appended to preserve existing raw values.
+    case nexgramStatistics
     
     public init(tab: TelegramProfileTab) {
         switch tab {

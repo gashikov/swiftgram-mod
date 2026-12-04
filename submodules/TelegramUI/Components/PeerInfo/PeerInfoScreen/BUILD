@@ -83,6 +83,7 @@ swift_library(
         "//submodules/LegacyMediaPickerUI",
         "//submodules/LegacyUI",
         "//submodules/ListMessageItem",
+        "//submodules/LocalizedPeerData",
         "//submodules/LocationResources",
         "//submodules/LocationUI",
         "//submodules/ManagedAnimationNode",

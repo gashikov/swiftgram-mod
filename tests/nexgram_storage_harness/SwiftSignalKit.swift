@@ -41,3 +41,6 @@ public func mapToSignal<A,B,E>(_ f: @escaping (A) -> Signal<B,E>) -> (Signal<A,E
 public func `catch`<T,E,F>(_ f: @escaping (E) -> Signal<T,F>) -> (Signal<T,E>) -> Signal<T,F> { { source in Signal<T,F> { out in source.start(next: { out.putNext($0) }, error: { error in let _ = f(error).start(next: { out.putNext($0) }, error: { out.putError($0) }, completed: { out.putCompletion() }) }, completed: { out.putCompletion() }) } } }
 public func distinctUntilChanged<T: Equatable, E>(_ signal: Signal<T,E>) -> Signal<T,E> { signal }
 public func ignoreValues<T,E>(_ source: Signal<T,E>) -> Signal<Never,E> { Signal<Never,E> { out in source.start(completed: { out.putCompletion() }) } }
+
+public final class Queue { public static func mainQueue() -> Queue { Queue() } }
+public func timeout<T,E>(_ seconds: Double, queue: Queue, alternate: Signal<T,E>) -> (Signal<T,E>) -> Signal<T,E> { { $0 } }

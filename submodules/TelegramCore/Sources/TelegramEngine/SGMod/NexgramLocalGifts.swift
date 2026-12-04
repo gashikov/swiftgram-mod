@@ -73,6 +73,8 @@ public enum NexgramLocalGiftSaveResult {
     case collectionFull
     case fetchFailed
     case encodingFailed
+    /// Metadata was saved, but media could not yet be kept for offline use.
+    case savedWithoutOfflineMedia
 }
 
 // Transactions serialize migration and every update per account. The versioned
@@ -115,6 +117,13 @@ private func nexgramReadLocalGiftStore(transaction: Transaction, accountId: Int6
     return records
 }
 
+// Used by the offline-media worker to avoid recreating backups after removal.
+func nexgramLocalGiftIsStillSaved(account: Account, slug: String) -> Bool {
+    guard let data = SGSimpleSettings.shared.nexgramLocalGiftsData(accountId: account.peerId.toInt64()),
+          let store = try? JSONDecoder().decode(NexgramLocalGiftStore.self, from: data), store.version == 1 else { return false }
+    return store.records.contains { $0.gift.slug.lowercased() == slug.lowercased() }
+}
+
 /// Saves the exact requested instance without invoking a server mutation.
 public func nexgramSaveLocalGift(account: Account, requestedSlug: String, gift: StarGift.UniqueGift) -> Signal<NexgramLocalGiftSaveResult, NoError> {
     guard let requested = nexgramLocalGiftSlug(from: requestedSlug),
@@ -128,6 +137,11 @@ public func nexgramSaveLocalGift(account: Account, requestedSlug: String, gift: 
         let previous = index.map { records.remove(at: $0) }
         records.insert(NexgramLocalGift(gift: gift, addedAt: previous?.addedAt ?? Int32(clamping: Int(Date().timeIntervalSince1970)), pinned: previous?.pinned ?? false, visibleInProfile: previous?.visibleInProfile ?? true), at: 0)
         return nexgramWriteLocalGiftStore(accountId: accountId, records: records) ? .saved : .encodingFailed
+    }
+    |> mapToSignal { result -> Signal<NexgramLocalGiftSaveResult, NoError> in
+        guard case .saved = result else { return .single(result) }
+        return nexgramPrepareOfflineGiftMedia(account: account, gift: gift)
+        |> map { $0 ? .saved : .savedWithoutOfflineMedia }
     }
 }
 
@@ -177,6 +191,7 @@ public func nexgramFetchAndSaveLocalGift(account: Account, input: String) -> Sig
         return _internal_getUniqueStarGift(account: account, slug: slug)
         |> map(Optional.init)
         |> `catch` { _ -> Signal<StarGift.UniqueGift?, NoError> in .single(nil) }
+        |> timeout(20.0, queue: Queue.mainQueue(), alternate: .single(nil))
         |> mapToSignal { gift -> Signal<NexgramLocalGiftSaveResult, NoError> in
             guard let gift else { return .single(.fetchFailed) }
             return nexgramSaveLocalGift(account: account, requestedSlug: slug, gift: gift)
@@ -196,7 +211,13 @@ public func nexgramLocalGifts(account: Account) -> Signal<[NexgramLocalGift], No
                 // Migration failure leaves the old records readable, never deleted.
                 let old = transaction.getOrderedListItems(collectionId: nexgramLocalGiftsCollectionId).compactMap { $0.contents.get(NexgramLocalGift.self) }
                 return old.filter { $0.pinned } + old.filter { !$0.pinned }
-            }).start(next: { records in subscriber.putNext(records) }))
+            }).start(next: { records in
+                for record in records {
+                    nexgramRestoreOfflineGiftMedia(account: account, gift: record.gift)
+                    nexgramScheduleOfflineGiftBackfill(account: account, gift: record.gift)
+                }
+                subscriber.putNext(records)
+            }))
         }
         let observer = NotificationCenter.default.addObserver(forName: SGSimpleSettings.nexgramLocalGiftsChanged, object: nil, queue: nil) { notification in
             if (notification.object as? NSNumber)?.int64Value == accountId { refresh() }
@@ -240,12 +261,16 @@ public func nexgramSetLocalGiftVisible(account: Account, slug: String, visible: 
 
 public func nexgramRemoveLocalGift(account: Account, slug: String) -> Signal<Never, NoError> {
     guard let valid = nexgramLocalGiftSlug(from: slug) else { return .complete() }
-    return account.postbox.transaction { transaction -> Void in
+    return account.postbox.transaction { transaction -> Bool in
         let accountId = account.peerId.toInt64()
-        guard var records = nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId) else { return }
+        guard var records = nexgramReadLocalGiftStore(transaction: transaction, accountId: accountId) else { return false }
         records.removeAll(where: { $0.gift.slug.lowercased() == valid.lowercased() })
-        let _ = nexgramWriteLocalGiftStore(accountId: accountId, records: records)
-    } |> ignoreValues
+        return nexgramWriteLocalGiftStore(accountId: accountId, records: records)
+    }
+    |> map { saved -> Void in
+        if saved { nexgramRemoveOfflineGiftMedia(account: account, slug: valid) }
+    }
+    |> ignoreValues
 }
 
 public func nexgramClearLocalGifts(account: Account) -> Signal<Never, NoError> {

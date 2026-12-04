@@ -128,7 +128,8 @@ final class NexgramCollectionController: UITableViewController {
             self.fetchDisposable.set((nexgramFetchAndSaveLocalGift(account: self.context.account, input: input) |> deliverOnMainQueue).start(next: { [weak self] result in
                 guard let self else { return }
                 switch result {
-                case .saved: self.message(self.russian ? "Подарок добавлен." : "Gift added.")
+                case .saved: self.message(self.russian ? "Подарок добавлен и доступен офлайн." : "Gift added and available offline.")
+                case .savedWithoutOfflineMedia: self.message(self.russian ? "Запись добавлена, но медиа недоступно офлайн. Повторите добавление при наличии сети." : "Record added, but media is not available offline. Add it again while online.")
                 default: self.message(self.russian ? "Не удалось получить экземпляр. Проверьте ссылку и соединение." : "Could not retrieve the gift. Check the link and connection.")
                 }
             }))

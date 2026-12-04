@@ -56,7 +56,7 @@ assert 'record.visibleInProfile ? "" : (russian ? "Скрыт" : "Hidden")' in g
 assert "localGiftsClearButton" not in gifts_list
 assert "interaction.openSettings(.username)" in profile
 assert "let additionalNames =" in profile
-assert "nexgramLocalStatisticsController(context: context)" in profile
+assert "nexgramPresentCollectibleCard(context: context" in profile
 stats = read("submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramLocalStatistics.swift")
 assert "account.postbox.transaction" in stats and "transaction.withAllMessages" in stats
 assert "transaction.chatListGetAllPeerIds" in stats and "account.network" not in stats
@@ -76,7 +76,10 @@ assert "decodeTinyThumbnail(data: data)" in qr
 assert "let png = image.pngData()" in qr
 assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in qr
 assert "CIDetectorTypeQRCode" in qr and "decoded.contains(expected)" in qr
-assert "self.previewGifts.filter({ $0.pinned && $0.visibleInProfile })" in qr
+assert "$0.pinned && $0.visibleInProfile" in qr
+assert "$0.pinnedToTop && $0.savedToProfile" in qr
+assert "self?.openServerGift(gift)" in qr
+assert "self.previewGiftHitViews[index].frame = view.frame" in qr
 assert "insertSubview(imageView, belowSubview: self.codeForegroundNode.view)" in qr
 assert "imageView.alpha = 0.12" in qr
 assert "self?.openPreviewGift(record)" in qr
@@ -94,3 +97,11 @@ assert 'PresentationAppIcon(name: "SGDucky", imageName: "SGDucky", isDefault: tr
 for path in ("Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/Swiftgram.png", "Telegram/Telegram-iOS/Swiftgram.icon/Assets/NexgramArtwork.png"):
     assert png_size(path) == (1024, 1024)
 print(f"Static source and PNG checks passed; {len(points)} registration milestones. No Swift/iOS runtime was exercised.")
+
+# These are structural checks, not an iOS runtime or build.
+panes = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoPaneContainerNode.swift")
+stats_pane = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/Panes/NexgramStatisticsPaneNode.swift")
+offline = read("submodules/TelegramCore/Sources/TelegramEngine/SGMod/NexgramOfflineGiftMedia.swift")
+assert "case .nexgramStatistics:" in panes and "NexgramStatisticsPaneNode(context: context)" in panes
+assert "NexgramStatisticsChart" in stats_pane and "selector.addTarget" in stats_pane
+assert "data.write(to: url, options: .atomic)" in offline and "nexgramRestoreOfflineGiftMedia" in offline

@@ -222,6 +222,8 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
                     message = self.russian ? "Ответ не соответствует выбранному экземпляру." : "The response does not match the selected instance."
                 case .fetchFailed:
                     message = self.russian ? "Не удалось загрузить выбранный экземпляр." : "Could not load the selected instance."
+                case .savedWithoutOfflineMedia:
+                    message = self.russian ? "Запись добавлена, но медиа недоступно офлайн. Повторите добавление при наличии сети." : "Record added, but media is not available offline. Add it again while online."
                 case .encodingFailed:
                     message = self.russian ? "Не удалось сохранить запись." : "Could not save the record."
                 }
