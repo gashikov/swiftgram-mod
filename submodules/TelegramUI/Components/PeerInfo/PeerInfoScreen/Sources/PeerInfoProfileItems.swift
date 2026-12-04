@@ -226,12 +226,18 @@ func infoItems(
         }
         if let mainUsername = user.addressName {
             let usernames = user.usernames.filter { $0.isActive && $0.username != mainUsername }
+            let showOwnUsernamesSeparately = isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI
+            var additionalUsernames: String?
+            if !showOwnUsernamesSeparately && !usernames.isEmpty {
+                additionalUsernames = presentationData.strings.Profile_AdditionalUsernames(String(usernames.map { "@\($0.username)" }.joined(separator: ", "))).string
+            }
             
             items[currentPeerInfoSection]!.append(
                 PeerInfoScreenLabeledValueItem(
                     id: ItemUsername,
                     label: presentationData.strings.Profile_Username,
                     text: "@\(mainUsername)",
+                    additionalText: additionalUsernames,
                     textColor: .accent,
                     icon: .qrCode,
                     action: { _, progress in
@@ -255,10 +261,12 @@ func infoItems(
                     }
                 )
             )
-            for (index, username) in usernames.enumerated() {
-                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13100 + index, label: presentationData.strings.Profile_Username, text: "@" + username.username, textColor: .accent, action: { _, progress in
-                    interaction.openUsername(username.username, false, progress)
-                }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+            if showOwnUsernamesSeparately {
+                for (index, username) in usernames.enumerated() {
+                    items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13100 + index, label: presentationData.strings.Profile_Username, text: "@" + username.username, textColor: .accent, action: { _, progress in
+                        interaction.openUsername(username.username, false, progress)
+                    }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+                }
             }
         }
 
