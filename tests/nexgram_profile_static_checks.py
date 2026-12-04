@@ -106,3 +106,7 @@ assert "data.write(to: url, options: .atomic)" in offline and "nexgramRestoreOff
 header = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift").read_text()
 assert "localColor != nil ? self.context.peerNameColors.get(profileColor" not in header
 assert "self.context.peerNameColors.getProfile(profileColor, dark: presentationData.theme.overallDarkAppearance)" in header
+
+reply = Path("submodules/TelegramUI/Components/Chat/ChatMessageReplyInfoNode/Sources/ChatMessageReplyInfoNode.swift").read_text()
+assert "author?.id == arguments.context.account.peerId" in reply
+assert "peerNameColors.get(localReplyColor" in reply

@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -242,14 +243,29 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                 break
             }
             
+            // Only override the signed-in author's own non-forwarded message.
+            // Local colors are previews; they must not recolor other peers.
+            let localReplyColor: PeerNameColor? = SGSimpleSettings.shared.newLocalPremiumUI
+                && author?.id == arguments.context.account.peerId
+                && arguments.message?.forwardInfo == nil
+                && !arguments.isSummarized
+                ? SGSimpleSettings.shared.localNameColor(accountId: arguments.context.account.peerId.toInt64()).map { PeerNameColor(rawValue: $0) }
+                : nil
+            if let localReplyColor {
+                let colors = arguments.context.peerNameColors.get(localReplyColor, dark: arguments.presentationData.theme.theme.overallDarkAppearance)
+                authorNameColor = colors.main
+                dashSecondaryColor = colors.secondary
+                dashTertiaryColor = colors.tertiary
+                giftEmojiFileId = nil
+            }
             if arguments.isSummarized {
                 authorNameColor = nil
             }
             
             switch arguments.type {
             case let .bubble(incoming):
-                titleColor = incoming ? (authorNameColor ?? arguments.presentationData.theme.theme.chat.message.incoming.accentTextColor) : arguments.presentationData.theme.theme.chat.message.outgoing.accentTextColor
-                if incoming {
+                titleColor = (incoming || localReplyColor != nil) ? (authorNameColor ?? arguments.presentationData.theme.theme.chat.message.incoming.accentTextColor) : arguments.presentationData.theme.theme.chat.message.outgoing.accentTextColor
+                if incoming || localReplyColor != nil {
                     if let authorNameColor {
                         mainColor = authorNameColor
                         secondaryColor = dashSecondaryColor

@@ -2,7 +2,7 @@
 
 - [ ] BUG-2: settings navigation QR moved to the right; the requested native `ProfileQrCodeScreen` is not present in this repository (tree search found `ChatQrCodeScreen` and generic `QrCodeScreen`). Do not claim a native 1:1 profile screen exists; the current profile action still calls `makeChatQrCodeScreen`. Background behind the card, owner styling and actual device behavior remain unresolved.
 - [ ] BUG-1: removed the custom profile-card action and exporter; the existing QR controller hides its export button for the owner's own profile, preserving other chat QR sharing. The requested replacement native profile QR screen is still unavailable; needs device testing.
-- [ ] BUG-3: profile header now uses the profile palette for local profile colors, rather than the unrelated reply/name palette (whose unknown IDs fall back to blue). Verify persistence, QR, avatars and all chat/reply rendering; this is only a partial fix.
+- [ ] BUG-3: profile header now uses the profile palette for local profile colors, rather than the unrelated reply/name palette (whose unknown IDs fall back to blue). Own non-forwarded reply previews now also use the local name palette, scoped to the signed-in peer; verify persistence, QR, avatars, all chat rendering and refresh/contrast on device. This remains a partial fix.
 - [ ] BUG-4 and BUG-5: pinned gift management and native collection screens remain unfinished; no device or Xcode available here.
 
 ---
