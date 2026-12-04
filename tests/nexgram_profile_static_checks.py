@@ -73,18 +73,19 @@ assert "self.orbitLastTimestamp = nil" in cover and "layer.setMusicPulse(pulse)"
 qr = read("submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift")
 assert "self.avatarPeerDisposable?.dispose()" in qr
 assert "decodeTinyThumbnail(data: data)" in qr
-assert "doneButtonView.isHidden = true" in qr
+assert "doneButtonView.isHidden = true" not in qr
 assert "Save PNG" not in qr
 assert "$0.pinned && $0.visibleInProfile" in qr
 assert "$0.pinnedToTop && $0.savedToProfile" in qr
 assert "self?.openServerGift(gift)" in qr
 assert "self.previewGiftHitViews[index].frame = view.frame" in qr
-assert "insertSubview(imageView, belowSubview: self.codeForegroundNode.view)" in qr
+assert "insertSubview(imageView, belowSubview: self.codeBackgroundNode.view)" in qr
 assert "imageView.alpha = 0.12" in qr
 assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
-assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' in export
+assert 'navigationSets.normal.right.insert(.back, at: 0)' in export
+assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' not in export
 assert "exportNexgramProfileCard" not in export
 assert "interaction.exportProfileCard()" not in profile
 
@@ -124,3 +125,6 @@ gift_screen = Path("submodules/TelegramUI/Components/Gifts/GiftViewScreen/Source
 assert 'id: "local_collection_owner"' in gift_screen
 assert 'context.engine.data.subscribe(items)' in gift_screen
 assert 'presentingController.push(profile)' in gift_screen
+
+assert "CIDetectorTypeQRCode" in qr and "copyNode.expectedCodeLink" in qr
+assert "card.minX - 4.0 - iconSize" in qr and "card.maxX + 4.0" in qr

@@ -41,6 +41,7 @@ import SheetComponent
 import BundleIconComponent
 import ShareController
 import SGSimpleSettings
+import CoreImage
 import TinyThumbnail
 import GiftViewScreen
 
@@ -1329,7 +1330,14 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
         } else {
             self.contentNode.generateImage { [weak self] image in
                 guard let self else { return }
-                guard let image, let pngData = image.pngData() else { self.doneButton.view?.isUserInteractionEnabled = true; return }
+                guard let image, let pngData = image.pngData() else {
+                    self.doneButton.view?.isUserInteractionEnabled = true
+                    let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                    let alert = UIAlertController(title: nil, message: russian ? "Не удалось подготовить сканируемый QR-код. Попробуйте другую тему." : "Could not prepare a scannable QR code. Try another theme.", preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    self.controller?.present(alert, animated: true)
+                    return
+                }
                 let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString + ".png")
                 do { try pngData.write(to: url, options: .atomic) } catch { self.doneButton.view?.isUserInteractionEnabled = true; return }
                 let activity = UIActivityViewController(activityItems: [url], applicationActivities: [ShareToInstagramActivity(context: self.context)])
@@ -1677,12 +1685,6 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
             if doneButtonView.superview == nil {
                 self.contentContainerNode.view.addSubview(doneButtonView)
             }
-            // My profile uses the standard sharing menu, not an extra QR action.
-            if let subject = self.controller?.subject, case let .peer(peer, threadId, _) = subject, peer.id == self.context.account.peerId, threadId == nil || threadId == 0 {
-                doneButtonView.isHidden = true
-            } else {
-                doneButtonView.isHidden = false
-            }
             doneButtonView.isAccessibilityElement = true
             doneButtonView.accessibilityLabel = self.doneButtonTitle
             doneButtonView.accessibilityTraits = [.button]
@@ -1803,6 +1805,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     
     private var timer: SwiftSignalKit.Timer?
     private var token: ExportedContactToken?
+    private var expectedCodeLink = ""
     private var gettingNextToken = false
     private var tokenUpdated = false
     var requestNextToken: () -> Void = {}
@@ -1976,6 +1979,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
             codeLink += "/\(threadId)"
         }
         
+        self.expectedCodeLink = codeLink
         let codeReadyPromise = ValuePromise<Bool>()
         self.codeImageNode.setSignal(qrCode(string: codeLink, color: .black, backgroundColor: nil, icon: .cutout, ecl: "Q") |> beforeNext { [weak self] size, _ in
             guard let strongSelf = self else {
@@ -2029,7 +2033,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         }
     }
 
-    // Embedded thumbnails decorate the white card underneath the QR glyphs.
+    // Decorations stay behind and outside the opaque QR card, never on its quiet zone.
     private func updatePreviewGiftViews() {
         for view in self.previewGiftViews { view.removeFromSuperview() }
         for view in self.previewGiftHitViews { view.removeFromSuperview() }
@@ -2080,7 +2084,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
                 imageView.tintColor = .darkGray
             }
             self.shownPreviewGifts.append(gift)
-            self.containerNode.view.insertSubview(imageView, belowSubview: self.codeForegroundNode.view)
+            self.containerNode.view.insertSubview(imageView, belowSubview: self.codeBackgroundNode.view)
             self.previewGiftViews.append(imageView)
             if !self.isStatic {
                 let button = UIButton(type: .custom)
@@ -2100,13 +2104,14 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         let card = self.codeBackgroundNode.frame
         guard avatarFrame.width > 0.0, card.width > 0.0 else { return }
         let rows = max(1, (self.previewGiftViews.count + 1) / 2)
-        let imageSize = self.codeImageNode.frame.size
-        let iconSize = min(65.0, imageSize.width * 0.28)
+        let leftSpace = max(0.0, card.minX - self.sideInsets.left)
+        let rightSpace = max(0.0, self.containerNode.bounds.width - self.sideInsets.right - card.maxX)
+        let iconSize = max(0.0, min(48.0, min(leftSpace, rightSpace) - 8.0, card.height / CGFloat(rows) - 4.0))
         for (index, view) in self.previewGiftViews.enumerated() {
             let row = index / 2
-            let x = card.midX + (index % 2 == 0 ? -1.0 : 1.0) * imageSize.width * 0.23
-            let y = card.minY + self.codeImageNode.frame.minY + imageSize.height * CGFloat(row + 1) / CGFloat(rows + 1)
-            view.frame = CGRect(x: x - iconSize / 2.0, y: y - iconSize / 2.0, width: iconSize, height: iconSize)
+            let x = index % 2 == 0 ? card.minX - 4.0 - iconSize : card.maxX + 4.0
+            let y = card.minY + card.height * (CGFloat(row) + 0.5) / CGFloat(rows) - iconSize / 2.0
+            view.frame = CGRect(x: x, y: y, width: iconSize, height: iconSize)
             if self.previewGiftHitViews.indices.contains(index) { self.previewGiftHitViews[index].frame = view.frame }
         }
         self.previewGiftButton.frame = CGRect(x: avatarFrame.maxX + 8.0, y: avatarFrame.maxY - 34.0, width: 34.0, height: 34.0)
@@ -2174,6 +2179,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     
     func setContactToken(_ token: ExportedContactToken, animated: Bool) {
         self.token = token
+        self.expectedCodeLink = token.url
         if self.gettingNextToken {
             self.gettingNextToken = false
             self.tokenUpdated = true
@@ -2235,22 +2241,36 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         |> take(1)
         |> deliverOnMainQueue).startStandalone(next: { [weak copyNode] _ in
             Queue.mainQueue().after(0.1) {
-                if #available(iOS 10.0, *) {
+                guard let copyNode else { completion(nil); return }
+                func render() -> UIImage {
                     let format = UIGraphicsImageRendererFormat()
                     format.scale = scale
-                    let renderer = UIGraphicsImageRenderer(size: size, format: format)
-                    let image = renderer.image { rendererContext in
-                        copyNode?.containerNode.layer.render(in: rendererContext.cgContext)
+                    return UIGraphicsImageRenderer(size: size, format: format).image { rendererContext in
+                        copyNode.containerNode.layer.render(in: rendererContext.cgContext)
                     }
-                    completion(image)
-                } else {
-                    UIGraphicsBeginImageContextWithOptions(size, true, scale)
-                    copyNode?.containerNode.view.drawHierarchy(in: CGRect(origin: CGPoint(), size: size), afterScreenUpdates: true)
-                    let image = UIGraphicsGetImageFromCurrentImageContext()
-                    UIGraphicsEndImageContext()
-                    completion(image)
                 }
-                copyNode?.removeFromSupernode()
+                func scans(_ image: UIImage) -> Bool {
+                    guard !copyNode.expectedCodeLink.isEmpty, let cgImage = image.cgImage,
+                          let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]) else { return false }
+                    return detector.features(in: CIImage(cgImage: cgImage)).contains { feature in
+                        (feature as? CIQRCodeFeature)?.messageString == copyNode.expectedCodeLink
+                    }
+                }
+                var image = render()
+                if copyNode.peer.id == copyNode.context.account.peerId && !scans(image) {
+                    // Some wallpaper gradients have too little contrast. Preserve the
+                    // QR mask but use solid black for a second, verified rendering.
+                    copyNode.codeForegroundContentNode?.isHidden = true
+                    copyNode.codeForegroundDimNode.isHidden = true
+                    image = render()
+                    if !scans(image) {
+                        copyNode.removeFromSupernode()
+                        completion(nil)
+                        return
+                    }
+                }
+                completion(image)
+                copyNode.removeFromSupernode()
             }
         })
     }
