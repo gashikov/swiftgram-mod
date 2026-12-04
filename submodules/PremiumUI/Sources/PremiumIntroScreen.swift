@@ -2926,6 +2926,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                     
                     let controller = environment.controller
                     let termsTapActionImpl: ([NSAttributedString.Key: Any]) -> Void = { attributes in
+                        guard !state.localOnly else { return }
                         if let url = attributes[NSAttributedString.Key(rawValue: TelegramTextAttributes.URL)] as? String, let controller = controller() as? PremiumIntroScreen, let context = controller.context, let navigationController = controller.navigationController as? NavigationController {
                             if url.hasPrefix("https://apps.apple.com/account/subscriptions") {
                                 context.sharedContext.applicationBindings.openSubscriptions()
