@@ -76,7 +76,8 @@ assert "let png = image.pngData()" in qr
 assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in qr
 assert "CIDetectorTypeQRCode" in qr and "decoded.contains(expected)" in qr
 assert "self.previewGifts.filter({ $0.pinned && $0.visibleInProfile })" in qr
-assert "insertSubview(imageView, belowSubview: self.codeBackgroundNode.view)" in qr
+assert "insertSubview(imageView, belowSubview: self.codeForegroundNode.view)" in qr
+assert "imageView.alpha = 0.12" in qr
 assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")

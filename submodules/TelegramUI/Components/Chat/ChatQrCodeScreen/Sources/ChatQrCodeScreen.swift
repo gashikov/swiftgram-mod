@@ -2024,12 +2024,14 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         self.previewGiftViews.removeAll()
         self.shownPreviewGifts.removeAll()
         let enabled = SGSimpleSettings.shared.newLocalPremiumUI && self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
-        self.previewGiftButton.isHidden = !enabled || self.isStatic
+        // The native QR screen has no extra management button.
+        self.previewGiftButton.isHidden = true
         guard enabled else { return }
         for record in self.previewGifts.filter({ $0.pinned && $0.visibleInProfile }) {
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
-            imageView.isUserInteractionEnabled = !self.isStatic
+            imageView.isUserInteractionEnabled = false
+            imageView.alpha = 0.12
             imageView.tag = self.shownPreviewGifts.count
             self.shownPreviewGifts.append(record)
             if !self.isStatic { imageView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.previewGiftTapped(_:)))) }
@@ -2044,8 +2046,9 @@ private class QrContentNode: ASDisplayNode, ContentNode {
                 if #available(iOS 13.0, *) { imageView.image = UIImage(systemName: "gift.fill") }
                 imageView.tintColor = .white
             }
-            // The opaque native QR card stays in front, preserving the quiet zone.
-            self.containerNode.view.insertSubview(imageView, belowSubview: self.codeBackgroundNode.view)
+            // A faint decoration sits on the white card under the actual QR glyphs.
+            // Keep it translucent; real-device scanning still needs verification.
+            self.containerNode.view.insertSubview(imageView, belowSubview: self.codeForegroundNode.view)
             self.previewGiftViews.append(imageView)
         }
         self.containerNode.view.bringSubviewToFront(self.previewGiftButton)
@@ -2057,11 +2060,12 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         let card = self.codeBackgroundNode.frame
         guard avatarFrame.width > 0.0, card.width > 0.0 else { return }
         let rows = max(1, (self.previewGiftViews.count + 1) / 2)
-        let iconSize = min(56.0, max(36.0, card.width * 0.18))
+        let imageSize = self.codeImageNode.frame.size
+        let iconSize = min(65.0, imageSize.width * 0.28)
         for (index, view) in self.previewGiftViews.enumerated() {
             let row = index / 2
-            let y = card.minY + card.height * CGFloat(row + 1) / CGFloat(rows + 1)
-            let x = index % 2 == 0 ? card.minX - iconSize * 0.30 : card.maxX + iconSize * 0.30
+            let x = card.midX + (index % 2 == 0 ? -1.0 : 1.0) * imageSize.width * 0.23
+            let y = card.minY + self.codeImageNode.frame.minY + imageSize.height * CGFloat(row + 1) / CGFloat(rows + 1)
             view.frame = CGRect(x: x - iconSize / 2.0, y: y - iconSize / 2.0, width: iconSize, height: iconSize)
         }
         self.previewGiftButton.frame = CGRect(x: avatarFrame.maxX + 8.0, y: avatarFrame.maxY - 34.0, width: 34.0, height: 34.0)
