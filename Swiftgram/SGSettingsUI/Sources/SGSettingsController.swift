@@ -45,6 +45,9 @@ private enum SGControllerSection: Int32, SGItemListSection {
     case accountColors
     case other
     case mod
+    case modGifts
+    case modPersonalization
+    case modStatistics
     case modDeleted
     case modContent
     case modPremium
@@ -345,14 +348,18 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     
     // MARK: Swiftgram Mod
     entries.append(.header(id: id.count, section: .mod, text: i18n("Settings.Mod.Header", lang), badge: nil))
-    entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramCollection, text: i18n("Nexgram.Collection.Title", lang)))
-    entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramStatistics, text: lang.lowercased().hasPrefix("ru") ? "Статистика" : "Statistics"))
-    entries.append(.disclosure(id: id.count, section: .mod, link: .nexgramLogo, text: i18n("Nexgram.Logo.Title", lang)))
+    let ru = lang.lowercased().hasPrefix("ru")
+    entries.append(.header(id: id.count, section: .modGifts, text: ru ? "Подарки" : "Gifts", badge: nil))
+    entries.append(.disclosure(id: id.count, section: .modGifts, link: .nexgramCollection, text: i18n("Nexgram.Collection.Title", lang)))
+    entries.append(.header(id: id.count, section: .modPersonalization, text: ru ? "Персонализация" : "Personalization", badge: nil))
+    entries.append(.disclosure(id: id.count, section: .modPersonalization, link: .nexgramLogo, text: i18n("Nexgram.Logo.Title", lang)))
     if SGSimpleSettings.shared.newLocalPremiumUI {
-        entries.append(.disclosure(id: id.count, section: .mod, link: .resetLocalProfile, text: i18n("Nexgram.ResetLocalProfile.Title", lang)))
+        entries.append(.disclosure(id: id.count, section: .modPersonalization, link: .resetLocalProfile, text: i18n("Nexgram.ResetLocalProfile.Title", lang)))
     } else {
         id.increment(1)
     }
+    entries.append(.header(id: id.count, section: .modStatistics, text: ru ? "Статистика" : "Statistics", badge: nil))
+    entries.append(.disclosure(id: id.count, section: .modStatistics, link: .nexgramStatistics, text: ru ? "Личная статистика" : "Personal statistics"))
     entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .modDeleted, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .nexgramDeletionAlerts, value: SGSimpleSettings.shared.nexgramDeletionAlertsEnabled(accountId: accountId), text: i18n("Nexgram.DeletionAlerts.Title", lang), enabled: true))
