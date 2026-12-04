@@ -129,7 +129,7 @@ final class NexgramCollectionController: UITableViewController {
                 guard let self else { return }
                 switch result {
                 case .saved: self.message(self.russian ? "Подарок добавлен." : "Gift added.")
-                default: self.message(self.russian ? "Не удалось добавить подарок. Проверьте ссылку и соединение." : "Could not add the gift. Check the link and connection.")
+                default: self.message(self.russian ? "Экземпляр не найден на устройстве. Проверьте ссылку; нужны ранее сохранённые данные." : "The exact gift is not stored on this device. Check the link and locally cached data.")
                 }
             }))
         }))

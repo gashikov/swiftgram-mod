@@ -43,6 +43,13 @@ assert "guard pinnedCount < nexgramLocalPinnedGiftsLimit" in gifts
 assert "nexgramReadLocalGiftStore" in gifts and "getOrderedListItems" in gifts
 assert "getOrderedListItemIds" in gifts and "SGSimpleSettings.shared.setNexgramLocalGiftsData" in gifts
 assert "transaction.removeOrderedItemListItem" not in gifts
+local_lookup = gifts.split("public func nexgramLocallyKnownUniqueGifts", 1)[1].split("public func nexgramLocalGifts", 1)[0]
+assert "transaction.withAllMessages" in local_lookup and "account.postbox.transaction" in local_lookup
+assert "_internal_getUniqueStarGift" not in local_lookup and "account.network" not in local_lookup
+for path in ("Swiftgram/SGSettingsUI/Sources/NexgramGiftCatalog.swift", "submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode/Sources/NexgramGiftCatalog.swift"):
+    catalog = read(path)
+    assert "nexgramLocallyKnownUniqueGifts" in catalog and "gift.price" in catalog
+    assert "ResaleGiftsContext" not in catalog and "keepStarGiftsUpdated" not in catalog
 gifts_list = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode/Sources/GiftsListView.swift")
 assert "self.localGifts = gifts" in gifts_list
 assert 'record.visibleInProfile ? "" : (russian ? "Скрыт" : "Hidden")' in gifts_list

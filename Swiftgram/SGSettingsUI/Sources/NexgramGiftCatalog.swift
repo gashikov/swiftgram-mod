@@ -3,9 +3,8 @@ import AccountContext
 import TelegramCore
 import SwiftSignalKit
 
-// Read-only catalogue. Telegram's resale catalogue is only a subset of all
-// collectible instances. Selecting a row saves the exact slug locally; no
-// buy, gift, transfer, or server-profile API is called by this controller.
+// Cached Telegram gift types and locally known exact instances only.
+// Missing cache data is not fetched and local previews do not establish ownership.
 final class NexgramGiftCatalogController: UITableViewController, UISearchResultsUpdating {
     private let context: AccountContext
     private let russian: Bool
@@ -13,7 +12,6 @@ final class NexgramGiftCatalogController: UITableViewController, UISearchResults
     private var gifts: [StarGift.Gift] = []
     private var visible: [StarGift.Gift] = []
     private var dataDisposable: Disposable?
-    private var refreshDisposable: Disposable?
 
     init(context: AccountContext) {
         self.context = context
@@ -28,7 +26,6 @@ final class NexgramGiftCatalogController: UITableViewController, UISearchResults
 
     deinit {
         self.dataDisposable?.dispose()
-        self.refreshDisposable?.dispose()
     }
 
     override func viewDidLoad() {
@@ -51,7 +48,6 @@ final class NexgramGiftCatalogController: UITableViewController, UISearchResults
             }
             self.updateResults()
         })
-        self.refreshDisposable = self.context.engine.payments.keepStarGiftsUpdated().start()
     }
 
     @objc private func closePressed() {
@@ -79,13 +75,14 @@ final class NexgramGiftCatalogController: UITableViewController, UISearchResults
         return self.russian ? "Выберите тип подарка" : "Choose a gift type"
     }
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        return self.russian ? "Показаны типы из каталога Telegram. Дальше доступны только публичные экземпляры из списка перепродажи; покупка не выполняется." : "Types come from Telegram's catalogue. The next screen contains only public resale listings; no purchase is made."
+        return self.russian ? "Типы из локального кэша Telegram. Доступны только экземпляры, уже сохранённые на устройстве." : "Types from Telegram's local cache. Only instances already stored on this device are available."
     }
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "type") ?? UITableViewCell(style: .subtitle, reuseIdentifier: "type")
         let gift = self.visible[indexPath.row]
         cell.textLabel?.text = self.giftTitle(gift)
-        cell.detailTextLabel?.text = self.russian ? "Показать экземпляры" : "Browse instances"
+        let upgrade = gift.upgradeStars.map { " · " + (self.russian ? "улучшение " : "upgrade ") + "\($0) ⭐" } ?? ""
+        cell.detailTextLabel?.text = "\(gift.price) ⭐" + upgrade
         cell.accessoryType = .disclosureIndicator
         return cell
     }
@@ -100,19 +97,18 @@ final class NexgramGiftCatalogController: UITableViewController, UISearchResults
 private final class NexgramGiftInstancesController: UITableViewController, UISearchResultsUpdating {
     private let context: AccountContext
     private let russian: Bool
-    private let resaleContext: ResaleGiftsContext
+    private let giftId: Int64
     private let searchController = UISearchController(searchResultsController: nil)
     private let fetchDisposable = MetaDisposable()
     private var dataDisposable: Disposable?
     private var gifts: [StarGift.UniqueGift] = []
     private var visible: [StarGift.UniqueGift] = []
-    private var canLoadMore = false
     private var isFetching = false
 
     init(context: AccountContext, gift: StarGift.Gift, title: String, russian: Bool) {
         self.context = context
         self.russian = russian
-        self.resaleContext = ResaleGiftsContext(account: context.account, giftId: gift.id, forCrafting: false)
+        self.giftId = gift.id
         super.init(style: .grouped)
         self.title = title
     }
@@ -133,19 +129,10 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
         self.navigationItem.hidesSearchBarWhenScrolling = false
         self.definesPresentationContext = true
         self.tableView.keyboardDismissMode = .onDrag
-        self.resaleContext.updateSorting(.number)
-        self.dataDisposable = (self.resaleContext.state
-        |> deliverOnMainQueue).start(next: { [weak self] state in
+        self.dataDisposable = (nexgramLocallyKnownUniqueGifts(account: self.context.account)
+        |> deliverOnMainQueue).start(next: { [weak self] gifts in
             guard let self else { return }
-            self.gifts = state.gifts.compactMap { gift in
-                if case let .unique(value) = gift { return value }
-                return nil
-            }
-            if case let .ready(canLoadMore, _) = state.dataState {
-                self.canLoadMore = canLoadMore
-            } else {
-                self.canLoadMore = false
-            }
+            self.gifts = gifts.filter { $0.giftId == self.giftId }.sorted { $0.number < $1.number }
             self.updateResults()
         })
     }
@@ -160,25 +147,19 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
         self.tableView.reloadData()
     }
 
-    override func numberOfSections(in tableView: UITableView) -> Int { return 2 }
+    override func numberOfSections(in tableView: UITableView) -> Int { return 1 }
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return section == 0 ? self.visible.count : (self.canLoadMore ? 1 : 0)
+        return self.visible.count
     }
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         guard section == 0 else { return nil }
-        return self.russian ? "Доступные публичные экземпляры" : "Public listings"
+        return self.russian ? "Экземпляры на устройстве" : "Instances on this device"
     }
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         guard section == 0 else { return nil }
-        return self.russian ? "Выбор добавит точный экземпляр только для просмотра. Поиск работает среди загруженных экземпляров, а не по всей коллекции Telegram." : "Choosing an item adds that exact instance for viewing. Search covers loaded listings, not all Telegram gifts."
+        return self.russian ? "Показаны только известные локально экземпляры. Отсутствующие данные не загружаются." : "Only locally known instances are shown. Missing data is not fetched."
     }
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if indexPath.section == 1 {
-            let cell = tableView.dequeueReusableCell(withIdentifier: "more") ?? UITableViewCell(style: .default, reuseIdentifier: "more")
-            cell.textLabel?.text = self.russian ? "Загрузить ещё" : "Load more"
-            cell.accessoryType = .none
-            return cell
-        }
         let cell = tableView.dequeueReusableCell(withIdentifier: "instance") ?? UITableViewCell(style: .subtitle, reuseIdentifier: "instance")
         let gift = self.visible[indexPath.row]
         cell.textLabel?.text = "\(gift.title) #\(gift.number)"
@@ -186,20 +167,8 @@ private final class NexgramGiftInstancesController: UITableViewController, UISea
         cell.accessoryType = .disclosureIndicator
         return cell
     }
-    override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        if indexPath.section == 0 && self.canLoadMore && indexPath.row >= max(0, self.visible.count - 4) && (self.searchController.searchBar.text ?? "").isEmpty {
-            self.canLoadMore = false
-            self.resaleContext.loadMore()
-        }
-    }
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        if indexPath.section == 1 {
-            guard self.canLoadMore else { return }
-            self.canLoadMore = false
-            self.resaleContext.loadMore()
-            return
-        }
         guard !self.isFetching else { return }
         let gift = self.visible[indexPath.row]
         let alert = UIAlertController(title: "\(gift.title) #\(gift.number)", message: self.russian ? "Добавить для просмотра? Владение не подтверждается, покупка не выполняется." : "Add for viewing? This does not indicate ownership and makes no purchase.", preferredStyle: .alert)
