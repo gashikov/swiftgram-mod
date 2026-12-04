@@ -199,27 +199,6 @@ func infoItems(
                 interaction.requestLayout(animated)
             }))
         }
-        if isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
-            let accountId = context.account.peerId.toInt64()
-            if SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: accountId) {
-                let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 13999, text: russian ? "+ Добавить имя" : "+ Add username", color: .accent, action: {
-                    guard let controller = interaction.getController() else { return }
-                    let alert = UIAlertController(title: russian ? "Имя пользователя" : "Username", message: russian ? "Это не изменит ваш публичный адрес." : "This does not change your public address.", preferredStyle: .alert)
-                    alert.addTextField { $0.placeholder = "@username"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
-                    alert.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
-                    alert.addAction(UIAlertAction(title: russian ? "Добавить" : "Add", style: .default, handler: { [weak alert, weak controller] _ in
-                        let value = alert?.textFields?.first?.text ?? ""
-                        if !SGSimpleSettings.shared.addNexgramLocalUsername(value, accountId: accountId) {
-                            let error = UIAlertController(title: nil, message: russian ? "Неверное имя или достигнут лимит." : "Invalid username or limit reached.", preferredStyle: .alert)
-                            error.addAction(UIAlertAction(title: "OK", style: .default))
-                            controller?.present(error, animated: true)
-                        }
-                    }))
-                    controller.present(alert, animated: true)
-                }))
-            }
-        }
         if let mainUsername = user.addressName, !mainUsername.isEmpty {
             let usernames = user.usernames.filter { $0.isActive && $0.username != mainUsername }
             let ownLocalNames = isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI ? SGSimpleSettings.shared.nexgramLocalUsernames(accountId: context.account.peerId.toInt64()) : []
@@ -265,11 +244,11 @@ func infoItems(
         else if isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
             let ownLocalNames = SGSimpleSettings.shared.nexgramLocalUsernames(accountId: context.account.peerId.toInt64())
             if !ownLocalNames.isEmpty {
-                let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                let additional = presentationData.strings.Profile_AdditionalUsernames(ownLocalNames.map { "@" + $0 }.joined(separator: ", ")).string
+                let additionalNames = Array(ownLocalNames.dropFirst())
+                let additional: String? = additionalNames.isEmpty ? nil : presentationData.strings.Profile_AdditionalUsernames(additionalNames.map { "@" + $0 }.joined(separator: ", ")).string
                 items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(
                     id: ItemUsername, label: presentationData.strings.Profile_Username,
-                    text: russian ? "Добавить имя пользователя" : "Add username", additionalText: additional,
+                    text: "@" + ownLocalNames[0], additionalText: additional,
                     textColor: .accent, action: { _, _ in interaction.openSettings(.username) },
                     linkItemAction: { type, item, _, _, _ in
                         if case .tap = type, case let .mention(username) = item {
