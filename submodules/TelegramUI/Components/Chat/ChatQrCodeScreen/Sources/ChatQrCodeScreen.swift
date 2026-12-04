@@ -1253,22 +1253,12 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
 
     private func managePreviewGifts() {
         guard let controller = self.controller, let content = self.contentNode as? QrContentNode,
-              content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
-        let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-        let gifts = content.previewGifts
-        let sheet = UIAlertController(title: russian ? "Подарки в профиле" : "Profile gifts", message: gifts.isEmpty ? (russian ? "Сначала добавьте подарок в коллекцию." : "Add a gift to the collection first.") : (russian ? "Выберите подарок." : "Choose a gift."), preferredStyle: .actionSheet)
-        for record in gifts {
-            let title = (record.pinned ? "✓ " : "") + record.gift.title + " #\(record.gift.number)"
-            sheet.addAction(UIAlertAction(title: title, style: .default, handler: { [weak self] _ in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.openPreviewGift(record) }
-            }))
-        }
-        sheet.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
-        if let popover = sheet.popoverPresentationController {
-            popover.sourceView = content.view
-            popover.sourceRect = content.giftButtonFrame
-        }
-        controller.present(sheet, animated: true)
+              content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI,
+              let profile = self.context.sharedContext.makePeerInfoController(
+                context: self.context, updatedPresentationData: nil, peer: content.profilePeer, mode: .myProfileGifts,
+                avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil
+              ) else { return }
+        controller.push(profile)
     }
 
     private func openPreviewGift(_ record: NexgramLocalGift) {
@@ -1761,6 +1751,7 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     fileprivate var openPreviewGift: ((NexgramLocalGift) -> Void)?
     private var shownPreviewGifts: [QrDisplayedGift] = []
     fileprivate var peerId: EnginePeer.Id { return self.peer.id }
+    fileprivate var profilePeer: EnginePeer { return self.peer }
     fileprivate var giftButtonFrame: CGRect { return self.previewGiftButton.frame }
     private var previewGiftViews: [UIView] = []
     private var previewGiftHitViews: [UIButton] = []
