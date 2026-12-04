@@ -1,3 +1,14 @@
+# Latest continuation from fa978e84 — device verification required
+
+- [ ] **Pinned local gifts:** settings and own profile now pass the same account-scoped `nexgramLocalGifts` subscription into the gifts cover, including when server gifts are empty. Unpin changes the pin flag, not collection membership; QR uses the same store. Verify live updates, ring positions, older records, account switching, and offline on iPhone. The inherited server-pinned source on QR still reads only its first page.
+- [ ] **Gift sheet:** grid, cover and own-profile fallback route stored records to `GiftViewScreen.localGift`; the sheet adds a separately labeled local collection owner from the live self peer and leaves the actual NFT owner untouched. Verify animation, properties, pin actions, current avatar and navigation on device. It does not claim server ownership.
+- [ ] **QR:** settings' native QR is back on the left; when the tab bar is hidden a separate back action is on the right. Normal QR sharing is restored. Gift decorations are behind and outside the opaque card. Before exporting own QR, Core Image attempts decoding the exact link and retries with black glyphs; failure aborts sharing. The actual iOS rendering, decoder behavior, multiple devices, button placement and privacy-token flow require device tests.
+- [ ] **Black:** local appearance editor has an explicit `#000000` option and maps a pure-black profile swatch to a reserved local profile color ID; this ID resolves to black in the profile palettes. The account-scoped store distinguishes zero from nil. The selection is local-only, and NFT attributes are not modified. Verify the preview, Apply, settings/profile header, restart and actual swatches on iPhone.
+- [ ] **Validation:** Linux Swift parser and static checks are not an iOS build/typecheck. Swift harnesses run with mocked TelegramCore, UIKit, Postbox and/or MediaBox; the black harness uses the real settings and palette source with mock UIKit/core and verifies persistence across two Linux processes. A successful Xcode build and iPhone checks remain necessary.
+- [ ] **Publishing:** current instruction explicitly forbids assistant push and Actions. Deliver only a verified bundle; user controls upload and build.
+
+---
+
 # Device report: latest request (BUG-2 first)
 
 - [ ] BUG-2: settings navigation QR moved to the right; the requested native `ProfileQrCodeScreen` is not present in this repository (tree search found `ChatQrCodeScreen` and generic `QrCodeScreen`). Do not claim a native 1:1 profile screen exists; the current profile action still calls `makeChatQrCodeScreen`. Background behind the card, owner styling and actual device behavior remain unresolved.
