@@ -728,6 +728,11 @@ private final class GiftViewSheetContent: CombinedComponent {
             self.giftVariantsDisposable.dispose()
         }
 
+        func openLocalCollectionOwner(_ peer: EnginePeer) {
+            guard self.isLocalPreview, let controller = self.getController() as? GiftViewScreen else { return }
+            controller.openLocalCollectionOwner?(peer)
+        }
+
         func openPeer(_ peer: EnginePeer, gifts: Bool = false, profile: Bool = false, dismiss: Bool = true) {
             guard let controller = self.getController() as? GiftViewScreen, let navigationController = controller.navigationController as? NavigationController else {
                 return
@@ -4667,8 +4672,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                                 peer: collectionOwner
                             )),
                             action: { [weak state] in
-                                guard let state, let controller = state.getController() as? GiftViewScreen else { return }
-                                controller.openLocalCollectionOwner?(collectionOwner)
+                                state?.openLocalCollectionOwner(collectionOwner)
                             }
                         ))
                     ))
