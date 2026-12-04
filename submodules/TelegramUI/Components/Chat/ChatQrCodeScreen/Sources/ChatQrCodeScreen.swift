@@ -43,9 +43,6 @@ import ShareController
 import SGSimpleSettings
 import TinyThumbnail
 import GiftViewScreen
-import Photos
-import CoreImage
-import DeviceAccess
 
 private func closeButtonImage(theme: PresentationTheme) -> UIImage? {
     return generateImage(CGSize(width: 30.0, height: 30.0), contextGenerator: { size, context in
@@ -827,12 +824,8 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
         self.fileName = controller.subject.fileName
         self.scanButtonTitle = presentationData.strings.PeerInfo_QRCode_Scan
         switch controller.subject {
-        case let .peer(peer, threadId, _):
-            if peer.id == context.account.peerId && (threadId == nil || threadId == 0) && SGSimpleSettings.shared.newLocalPremiumUI {
-                self.doneButtonTitle = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru") ? "Сохранить PNG" : "Save PNG"
-            } else {
-                self.doneButtonTitle = presentationData.strings.InviteLink_QRCode_Share
-            }
+        case .peer:
+            self.doneButtonTitle = presentationData.strings.InviteLink_QRCode_Share
         case .messages:
             self.doneButtonTitle = presentationData.strings.Share_ShareMessage
         }
@@ -1336,49 +1329,21 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
         } else {
             self.contentNode.generateImage { [weak self] image in
                 guard let self else { return }
-                guard let content = self.contentNode as? QrContentNode, content.isLocalProfilePreview, SGSimpleSettings.shared.newLocalPremiumUI else {
-                    guard let image, let pngData = image.pngData() else { self.doneButton.view?.isUserInteractionEnabled = true; return }
-                    let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString + ".png")
-                    do { try pngData.write(to: url, options: .atomic) } catch { self.doneButton.view?.isUserInteractionEnabled = true; return }
-                    let activity = UIActivityViewController(activityItems: [url], applicationActivities: [ShareToInstagramActivity(context: self.context)])
-                    activity.completionWithItemsHandler = { [weak self] _, finished, _, _ in
-                        try? FileManager.default.removeItem(at: url)
-                        guard let self else { return }
-                        if finished { self.completion?(self.selectedEmoticon) }
-                        else { self.doneButton.view?.isUserInteractionEnabled = true }
-                    }
-                    if let window = self.view.window {
-                        activity.popoverPresentationController?.sourceView = window
-                        activity.popoverPresentationController?.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.height - 1.0, width: 1.0, height: 1.0)
-                    }
-                    self.context.sharedContext.applicationBindings.presentNativeController(activity)
-                    return
+                guard let image, let pngData = image.pngData() else { self.doneButton.view?.isUserInteractionEnabled = true; return }
+                let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString + ".png")
+                do { try pngData.write(to: url, options: .atomic) } catch { self.doneButton.view?.isUserInteractionEnabled = true; return }
+                let activity = UIActivityViewController(activityItems: [url], applicationActivities: [ShareToInstagramActivity(context: self.context)])
+                activity.completionWithItemsHandler = { [weak self] _, finished, _, _ in
+                    try? FileManager.default.removeItem(at: url)
+                    guard let self else { return }
+                    if finished { self.completion?(self.selectedEmoticon) }
+                    else { self.doneButton.view?.isUserInteractionEnabled = true }
                 }
-                let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                func finish(_ success: Bool) {
-                    self.doneButton.view?.isUserInteractionEnabled = true
-                    let text = success ? (russian ? "PNG сохранён в Фото." : "PNG saved to Photos.") : (russian ? "Не удалось сохранить сканируемый QR-код в Фото." : "Could not save a scannable QR code to Photos.")
-                    let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: "OK", style: .default))
-                    self.controller?.present(alert, animated: true)
+                if let window = self.view.window {
+                    activity.popoverPresentationController?.sourceView = window
+                    activity.popoverPresentationController?.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.height - 1.0, width: 1.0, height: 1.0)
                 }
-                guard let image, let png = image.pngData(), let ciImage = CIImage(data: png),
-                      let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]) else {
-                    finish(false)
-                    return
-                }
-                let decoded = detector.features(in: ciImage).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
-                guard let expected = content.publicProfileLink, decoded.contains(expected) else { finish(false); return }
-                DeviceAccess.authorizeAccess(to: .mediaLibrary(.save), presentationData: self.presentationData, present: { c, a in
-                    self.context.sharedContext.presentGlobalController(c, a)
-                }, openSettings: self.context.sharedContext.applicationBindings.openSettings, { authorized in
-                    guard authorized else { DispatchQueue.main.async { finish(false) }; return }
-                    PHPhotoLibrary.shared().performChanges({
-                        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png, options: nil)
-                    }, completionHandler: { success, _ in
-                        DispatchQueue.main.async { finish(success) }
-                    })
-                })
+                self.context.sharedContext.applicationBindings.presentNativeController(activity)
             }
         }
     }
@@ -1712,6 +1677,12 @@ private class ChatQrCodeScreenNode: ViewControllerTracingNode, ASScrollViewDeleg
             if doneButtonView.superview == nil {
                 self.contentContainerNode.view.addSubview(doneButtonView)
             }
+            // My profile uses the standard sharing menu, not an extra QR action.
+            if let subject = self.controller?.subject, case let .peer(peer, threadId, _) = subject, peer.id == self.context.account.peerId, threadId == nil || threadId == 0 {
+                doneButtonView.isHidden = true
+            } else {
+                doneButtonView.isHidden = false
+            }
             doneButtonView.isAccessibilityElement = true
             doneButtonView.accessibilityLabel = self.doneButtonTitle
             doneButtonView.accessibilityTraits = [.button]
@@ -1787,14 +1758,6 @@ private class QrContentNode: ASDisplayNode, ContentNode {
     fileprivate var managePreviewGifts: (() -> Void)?
     fileprivate var openPreviewGift: ((NexgramLocalGift) -> Void)?
     private var shownPreviewGifts: [QrDisplayedGift] = []
-    fileprivate var isLocalProfilePreview: Bool {
-        return self.peer.id == self.context.account.peerId && (self.threadId == nil || self.threadId == 0)
-    }
-    fileprivate var publicProfileLink: String? {
-        if let name = self.peer.addressName, !name.isEmpty { return "https://t.me/" + name }
-        if case let .user(user) = self.peer, let phone = user.phone, !phone.isEmpty { return "https://t.me/+" + phone }
-        return nil
-    }
     fileprivate var peerId: EnginePeer.Id { return self.peer.id }
     fileprivate var giftButtonFrame: CGRect { return self.previewGiftButton.frame }
     private var previewGiftViews: [UIView] = []

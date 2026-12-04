@@ -201,10 +201,6 @@ func infoItems(
         }
         if isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
             let accountId = context.account.peerId.toInt64()
-            let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-            items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 13998, text: russian ? "Поделиться карточкой профиля" : "Share profile card", color: .accent, action: {
-                interaction.exportProfileCard()
-            }))
             if SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: accountId) {
                 let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
                 items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 13999, text: russian ? "+ Добавить имя" : "+ Add username", color: .accent, action: {

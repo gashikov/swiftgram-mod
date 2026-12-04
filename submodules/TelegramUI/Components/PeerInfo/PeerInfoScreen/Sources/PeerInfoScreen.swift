@@ -7,8 +7,6 @@ import CountrySelectionUI
 //
 import Foundation
 import UIKit
-import Photos
-import CoreImage
 import Display
 import AsyncDisplayKit
 import TelegramCore
@@ -71,7 +69,6 @@ import PeerInfoAvatarListNode
 import PasswordSetupUI
 import CalendarMessageScreen
 import TooltipUI
-import QrCode
 import QrCodeUI
 import TranslateUI
 import ChatPresentationInterfaceState
@@ -692,9 +689,6 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             },
             openQrCode: { [weak self] in
                 self?.openQrCode()
-            },
-            exportProfileCard: { [weak self] in
-                self?.exportNexgramProfileCard()
             },
             editingOpenReactionsSetup: { [weak self] in
                 self?.editingOpenReactionsSetup()
@@ -4861,89 +4855,6 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         presentAddMembersImpl(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, parentController: controller, groupPeer: groupPeer, selectAddMemberDisposable: self.selectAddMemberDisposable, addMemberDisposable: self.addMemberDisposable)
     }
     
-    private func exportNexgramProfileCard() {
-        guard self.isMyProfile, self.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI,
-              let data = self.data, let peer = data.peer, peer.id == self.context.account.peerId,
-              let controller = self.controller else { return }
-        let russian = self.presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-        func showError(_ text: String) {
-            let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
-            controller.present(alert, animated: true)
-        }
-        guard !peerInfoIsCopyProtected(data: data, sharedMediaFromForumTopic: self.sharedMediaFromForumTopic) else {
-            showError(russian ? "Экспорт защищённого профиля недоступен." : "This protected profile cannot be exported.")
-            return
-        }
-        // Use only the real public username. A preview username or phone must not become a public link.
-        guard let username = peer.addressName, !username.isEmpty else {
-            showError(russian ? "Для QR-кода нужно публичное имя пользователя Telegram." : "A public Telegram username is required for the QR code.")
-            return
-        }
-        let headerView = self.headerNode.view
-        let headerSize = CGSize(width: headerView.bounds.width, height: min(headerView.bounds.height, headerView.bounds.width * 1.25))
-        guard headerView.window != nil, headerSize.width > 0.0, headerSize.height > 0.0 else {
-            showError(russian ? "Откройте профиль перед экспортом." : "Open your profile before exporting.")
-            return
-        }
-        let confirm = UIAlertController(title: russian ? "Сохранить карточку?" : "Save profile card?", message: russian ? "Изображение будет содержать видимые данные профиля и ссылку на него." : "The image will contain visible profile details and a link to your profile.", preferredStyle: .alert)
-        confirm.addAction(UIAlertAction(title: russian ? "Отмена" : "Cancel", style: .cancel))
-        confirm.addAction(UIAlertAction(title: russian ? "Продолжить" : "Continue", style: .default, handler: { [weak self, weak controller] _ in
-            guard let self, let controller, self.isMyProfile, self.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI else { return }
-            let _ = (qrCode(string: "https://t.me/" + username, color: .black, backgroundColor: .white, icon: .none, ecl: "M")
-            |> deliverOnMainQueue).startStandalone(next: { [weak self, weak controller] _, generator in
-                guard let self, let controller, SGSimpleSettings.shared.newLocalPremiumUI, self.peerId == self.context.account.peerId else { return }
-                let qrSize = CGSize(width: 164.0, height: 164.0)
-                guard let qrImage = generator(TransformImageArguments(corners: ImageCorners(), imageSize: qrSize, boundingSize: qrSize, intrinsicInsets: UIEdgeInsets(), scale: 2.0))?.generateImage() else { return }
-                let width: CGFloat = 360.0
-                let scaledHeaderHeight = headerSize.height * width / headerSize.width
-                let cardSize = CGSize(width: width, height: scaledHeaderHeight + 240.0)
-                let format = UIGraphicsImageRendererFormat()
-                format.scale = 2.0
-                format.opaque = true
-                let renderer = UIGraphicsImageRenderer(size: cardSize, format: format)
-                let image = renderer.image { rendererContext in
-                    self.presentationData.theme.list.blocksBackgroundColor.setFill()
-                    rendererContext.cgContext.fill(CGRect(origin: .zero, size: cardSize))
-                    rendererContext.cgContext.saveGState()
-                    rendererContext.cgContext.clip(to: CGRect(x: 0.0, y: 0.0, width: width, height: scaledHeaderHeight))
-                    rendererContext.cgContext.scaleBy(x: width / headerSize.width, y: width / headerSize.width)
-                    self.headerNode.view.layer.render(in: rendererContext.cgContext)
-                    rendererContext.cgContext.restoreGState()
-                    let qrFrame = CGRect(x: (width - qrSize.width) / 2.0, y: scaledHeaderHeight + 18.0, width: qrSize.width, height: qrSize.height)
-                    UIColor.white.setFill()
-                    UIBezierPath(roundedRect: qrFrame.insetBy(dx: -8.0, dy: -8.0), cornerRadius: 10.0).fill()
-                    qrImage.draw(in: qrFrame)
-                    let name = peer.displayTitle(strings: self.presentationData.strings, displayOrder: self.presentationData.nameDisplayOrder)
-                    let attributes: [NSAttributedString.Key: Any] = [.font: Font.semibold(17.0), .foregroundColor: self.presentationData.theme.list.itemPrimaryTextColor]
-                    let textSize = (name as NSString).size(withAttributes: attributes)
-                    (name as NSString).draw(at: CGPoint(x: max(8.0, (width - textSize.width) / 2.0), y: scaledHeaderHeight + 199.0), withAttributes: attributes)
-                }
-                func showSaveResult(_ success: Bool) {
-                    let text = success ? (russian ? "PNG сохранён в Фото." : "PNG saved to Photos.") : (russian ? "Не удалось сохранить сканируемую карточку в Фото." : "Could not save a scannable card to Photos.")
-                    let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: "OK", style: .default))
-                    controller.present(alert, animated: true)
-                }
-                guard let png = image.pngData(), let ciImage = CIImage(data: png),
-                      let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]),
-                      detector.features(in: ciImage).compactMap({ ($0 as? CIQRCodeFeature)?.messageString }).contains("https://t.me/" + username) else {
-                    showSaveResult(false)
-                    return
-                }
-                DeviceAccess.authorizeAccess(to: .mediaLibrary(.save), presentationData: self.presentationData, present: { c, a in
-                    self.context.sharedContext.presentGlobalController(c, a)
-                }, openSettings: self.context.sharedContext.applicationBindings.openSettings, { authorized in
-                    guard authorized else { DispatchQueue.main.async { showSaveResult(false) }; return }
-                    PHPhotoLibrary.shared().performChanges({
-                        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png, options: nil)
-                    }, completionHandler: { success, _ in DispatchQueue.main.async { showSaveResult(success) } })
-                })
-            })
-        }))
-        controller.present(confirm, animated: true)
-    }
-
     private var isPreparingQrCode = false
 
     func openQrCode(fromNavigationButton: Bool = false) {

@@ -1,7 +1,8 @@
 # Device report: latest request (BUG-2 first)
 
 - [ ] BUG-2: settings navigation QR moved to the right; the requested native `ProfileQrCodeScreen` is not present in this repository (tree search found `ChatQrCodeScreen` and generic `QrCodeScreen`). Do not claim a native 1:1 profile screen exists; the current profile action still calls `makeChatQrCodeScreen`. Background behind the card, owner styling and actual device behavior remain unresolved.
-- [ ] BUG-1, BUG-3, BUG-4, BUG-5: see follow-up commits and current working tree; no device or Xcode available here.
+- [ ] BUG-1: removed the custom profile-card action and exporter; the existing QR controller hides its export button for the owner's own profile, preserving other chat QR sharing. The requested replacement native profile QR screen is still unavailable; needs device testing.
+- [ ] BUG-3, BUG-4, BUG-5: see follow-up commits and current working tree; no device or Xcode available here.
 
 ---
 

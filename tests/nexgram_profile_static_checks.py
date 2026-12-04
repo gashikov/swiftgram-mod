@@ -73,9 +73,8 @@ assert "self.orbitLastTimestamp = nil" in cover and "layer.setMusicPulse(pulse)"
 qr = read("submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift")
 assert "self.avatarPeerDisposable?.dispose()" in qr
 assert "decodeTinyThumbnail(data: data)" in qr
-assert "let png = image.pngData()" in qr
-assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in qr
-assert "CIDetectorTypeQRCode" in qr and "decoded.contains(expected)" in qr
+assert "doneButtonView.isHidden = true" in qr
+assert "Save PNG" not in qr
 assert "$0.pinned && $0.visibleInProfile" in qr
 assert "$0.pinnedToTop && $0.savedToProfile" in qr
 assert "self?.openServerGift(gift)" in qr
@@ -85,12 +84,9 @@ assert "imageView.alpha = 0.12" in qr
 assert "self?.openPreviewGift(record)" in qr
 assert "content.peerId == self.context.account.peerId, SGSimpleSettings.shared.newLocalPremiumUI" in qr
 export = read("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift")
-assert "!peerInfoIsCopyProtected(data: data" in export
 assert 'navigationSets.normal.right.insert(.qrCode, at: 0)' in export
-assert 'qrCode(string: "https://t.me/" + username' in export
-assert "let username = peer.addressName" in export
-assert "PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png" in export
-assert 'contains("https://t.me/" + username)' in export
+assert "exportNexgramProfileCard" not in export
+assert "interaction.exportProfileCard()" not in profile
 
 icons = read("submodules/TelegramUI/Sources/AppDelegate.swift")
 assert 'PresentationAppIcon(name: "SGDucky", imageName: "SGDucky", isDefault: true)' in icons
