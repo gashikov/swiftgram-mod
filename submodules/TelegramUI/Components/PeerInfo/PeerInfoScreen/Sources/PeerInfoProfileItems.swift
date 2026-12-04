@@ -201,15 +201,6 @@ func infoItems(
         }
         if isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
             let accountId = context.account.peerId.toInt64()
-            for (index, localName) in SGSimpleSettings.shared.nexgramLocalUsernames(accountId: accountId).enumerated() {
-                let isRussian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
-                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13000 + index, label: isRussian ? "✦ Имя пользователя" : "✦ Username", text: "@" + localName, textColor: .accent, action: { _, _ in
-                    guard let controller = interaction.getController() else { return }
-                    nexgramPresentCollectibleCard(context: context, controller: controller, value: localName, isPhone: false)
-                }, longTapAction: nil, contextAction: nil, requestLayout: { animated in
-                    interaction.requestLayout(animated)
-                }))
-            }
             let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
             items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 13998, text: russian ? "Поделиться карточкой профиля" : "Share profile card", color: .accent, action: {
                 interaction.exportProfileCard()
@@ -234,22 +225,21 @@ func infoItems(
             }
         }
         if let mainUsername = user.addressName {
-            var additionalUsernames: String?
             let usernames = user.usernames.filter { $0.isActive && $0.username != mainUsername }
-            if !usernames.isEmpty {
-                additionalUsernames = presentationData.strings.Profile_AdditionalUsernames(String(usernames.map { "@\($0.username)" }.joined(separator: ", "))).string
-            }
             
             items[currentPeerInfoSection]!.append(
                 PeerInfoScreenLabeledValueItem(
                     id: ItemUsername,
                     label: presentationData.strings.Profile_Username,
                     text: "@\(mainUsername)",
-                    additionalText: additionalUsernames,
                     textColor: .accent,
                     icon: .qrCode,
                     action: { _, progress in
-                        interaction.openUsername(mainUsername, true, progress)
+                        if isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
+                            interaction.openSettings(.username)
+                        } else {
+                            interaction.openUsername(mainUsername, true, progress)
+                        }
                     }, linkItemAction: { type, item, _, _, progress in
                         if case .tap = type {
                             if case let .mention(username) = item {
@@ -265,6 +255,29 @@ func infoItems(
                     }
                 )
             )
+            for (index, username) in usernames.enumerated() {
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13100 + index, label: presentationData.strings.Profile_Username, text: "@" + username.username, textColor: .accent, action: { _, progress in
+                    interaction.openUsername(username.username, false, progress)
+                }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+            }
+        }
+
+        if isMyProfile && user.id == context.account.peerId && SGSimpleSettings.shared.newLocalPremiumUI {
+            let accountId = context.account.peerId.toInt64()
+            let names = SGSimpleSettings.shared.nexgramLocalUsernames(accountId: accountId)
+            if !names.isEmpty {
+                let russian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                items[currentPeerInfoSection]!.append(PeerInfoScreenHeaderItem(id: 14900, text: russian ? "Юзернеймы" : "Usernames"))
+            }
+            for (index, localName) in SGSimpleSettings.shared.nexgramLocalUsernames(accountId: accountId).enumerated() {
+                let isRussian = presentationData.strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 13000 + index, label: isRussian ? "✦ Имя пользователя" : "✦ Username", text: "@" + localName, textColor: .accent, action: { _, _ in
+                    guard let controller = interaction.getController() else { return }
+                    nexgramPresentCollectibleCard(context: context, controller: controller, value: localName, isPhone: false)
+                }, longTapAction: nil, contextAction: nil, requestLayout: { animated in
+                    interaction.requestLayout(animated)
+                }))
+            }
         }
         
         if let cachedData = data.cachedData as? CachedUserData {
