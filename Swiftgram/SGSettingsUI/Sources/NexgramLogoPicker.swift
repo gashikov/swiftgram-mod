@@ -5,6 +5,17 @@ import SGSimpleSettings
 /// This changes only the in-app artwork; it does not call setAlternateIconName.
 public func nexgramInternalLogo(size: CGFloat = 30.0, choice override: String? = nil) -> UIImage {
     let choice = override ?? UserDefaults.standard.string(forKey: "nexgram.internalLogo") ?? "blue"
+    if choice == "duck" {
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+            let rect = CGRect(x: 0.0, y: 0.0, width: size, height: size)
+            if let icon = UIImage(named: "DuckyAppBadge") {
+                icon.draw(in: rect)
+            } else {
+                let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size * 0.8)]
+                ("🦆" as NSString).draw(in: rect, withAttributes: attributes)
+            }
+        }
+    }
     let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]
     let alternates = icons?["CFBundleAlternateIcons"] as? [String: Any]
     let alternateName = UIApplication.shared.alternateIconName

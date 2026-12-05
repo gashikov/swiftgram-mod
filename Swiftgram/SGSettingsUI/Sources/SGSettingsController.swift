@@ -208,7 +208,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     } else {
         id.increment(1)
     }
-    entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: i18n("Settings.Mod.KeepDeleted", lang), enabled: true))
+    entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .keepDeletedMessages, value: SGSimpleSettings.shared.keepDeletedMessages, text: ru ? "Показывать удалённые сообщения" : "Show deleted messages", enabled: true))
     entries.append(.notice(id: id.count, section: .modDeleted, text: i18n("Settings.Mod.KeepDeleted.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .modDeleted, settingName: .nexgramDeletionAlerts, value: SGSimpleSettings.shared.nexgramDeletionAlertsEnabled(accountId: accountId), text: i18n("Nexgram.DeletionAlerts.Title", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .modDeleted, text: i18n("Nexgram.DeletionAlerts.Notice", lang)))
@@ -228,7 +228,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.HideSponsored.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .modContent, settingName: .hideBlockedUsers, value: SGSimpleSettings.shared.hideBlockedUsers, text: i18n("Settings.Mod.HideBlocked", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .modContent, text: i18n("Settings.Mod.HideBlocked.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .modPremium, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: i18n("Settings.Mod.LocalPremiumUI", lang), enabled: true))
+    entries.append(.toggle(id: id.count, section: .modPremium, settingName: .newLocalPremiumUI, value: SGSimpleSettings.shared.newLocalPremiumUI, text: ru ? "Локальный Premium" : "Local Premium", enabled: true))
     entries.append(.notice(id: id.count, section: .modPremium, text: i18n("Settings.Mod.LocalPremiumUI.Notice", lang)))
     
     return filterSGItemListUIEntrires(entries: entries, by: state.searchQuery)
