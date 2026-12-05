@@ -850,6 +850,23 @@ private final class GiftViewSheetContent: CombinedComponent {
                             if success { controller?.dismissAnimated() }
                         })
                     })
+                })),
+                .action(ContextMenuActionItem(text: strings.Gift_View_Context_CopyLink, icon: { theme in
+                    generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Link"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak controller] menu, _ in
+                    menu?.dismiss(completion: {
+                        UIPasteboard.general.string = "https://t.me/nft/\(record.gift.slug)"
+                        controller?.present(UndoOverlayController(presentationData: data, content: .linkCopied(title: nil, text: strings.Conversation_LinkCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                    })
+                })),
+                .action(ContextMenuActionItem(text: strings.Gift_View_Context_Share, icon: { theme in
+                    generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak controller] menu, _ in
+                    menu?.dismiss(completion: {
+                        guard let controller else { return }
+                        let share = context.sharedContext.makeShareScreen(context: context, params: ShareControllerParams(subject: .url("https://t.me/nft/\(record.gift.slug)"), externalShare: true, immediateExternalShare: false))
+                        controller.present(share, in: .window(.root))
+                    })
                 }))
             ]
             let menu = makeContextController(presentationData: data, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)

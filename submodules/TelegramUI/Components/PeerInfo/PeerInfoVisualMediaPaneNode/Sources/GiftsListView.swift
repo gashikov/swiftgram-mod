@@ -1131,13 +1131,13 @@ final class GiftsListView: UIView {
         }
 
         // This section is separate from real server gifts and never creates server references.
-        let showLocal = SGSimpleSettings.shared.newLocalPremiumUI && self.peerId == self.context.account.peerId && !self.canSelect
+        let showLocal = self.peerId == self.context.account.peerId && !self.canSelect
             && self.profileGifts.collectionId == nil && !self.isReordering
             && self.profileGifts.currentState.map { $0.filter == .All } == true
         self.localGiftsTitle.isHidden = !showLocal
         let showAdd = showLocal && SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: self.context.account.peerId.toInt64())
         self.localGiftsAddButton.isHidden = !showAdd
-        self.localGiftsCatalogButton.isHidden = !showAdd
+        self.localGiftsCatalogButton.isHidden = !showLocal
         var validLocalSlugs = Set<String>()
         if showLocal {
             let code = presentationData.strings.baseLanguageCode.lowercased()
@@ -1159,7 +1159,7 @@ final class GiftsListView: UIView {
             self.localGiftsAddButton.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 44.0)
             self.localGiftsAddButton.contentHorizontalAlignment = .left
             if showAdd { contentHeight += 44.0 }
-            if showAdd {
+            if showLocal {
                 self.localGiftsCatalogButton.frame = CGRect(x: sectionX, y: contentHeight, width: sectionWidth, height: 44.0)
                 self.localGiftsCatalogButton.contentHorizontalAlignment = .left
                 contentHeight += 52.0

@@ -2556,7 +2556,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 }
             }
             if !found {
-                if self.peerId == self.context.account.peerId && (self.isSettings || self.isMyProfile) && SGSimpleSettings.shared.newLocalPremiumUI {
+                if self.peerId == self.context.account.peerId && (self.isSettings || self.isMyProfile) {
                     let _ = (nexgramLocalGifts(account: self.context.account) |> take(1) |> deliverOnMainQueue).startStandalone(next: { [weak self] records in
                         guard let self else { return }
                         if let record = records.first(where: { $0.gift.slug.lowercased() == slug.lowercased() }) {
