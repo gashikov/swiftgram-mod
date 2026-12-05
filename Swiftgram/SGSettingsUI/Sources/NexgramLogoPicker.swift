@@ -4,7 +4,7 @@ import SGSimpleSettings
 
 /// This changes only the in-app artwork; it does not call setAlternateIconName.
 public func nexgramInternalLogo(size: CGFloat = 30.0, choice override: String? = nil) -> UIImage {
-    let choice = override ?? UserDefaults.standard.string(forKey: "nexgram.internalLogo") ?? "blue"
+    let choice = override ?? UserDefaults.standard.string(forKey: "nexgram.internalLogo") ?? "duck"
     if choice == "duck" {
         return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
             let rect = CGRect(x: 0.0, y: 0.0, width: size, height: size)
@@ -27,11 +27,16 @@ public func nexgramInternalLogo(size: CGFloat = 30.0, choice override: String? =
             icon.draw(in: CGRect(x: 0.0, y: 0.0, width: size, height: size))
         }
     }
+    if choice == "app", alternateName == nil, let icon = UIImage(named: "DuckyAppBadge") {
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+            icon.draw(in: CGRect(x: 0.0, y: 0.0, width: size, height: size))
+        }
+    }
     let color: UIColor
     switch choice {
     case "violet": color = UIColor(red: 0.48, green: 0.30, blue: 0.90, alpha: 1.0)
     case "dark": color = UIColor(red: 0.14, green: 0.16, blue: 0.22, alpha: 1.0)
-    default: color = UIColor(red: 0.16, green: 0.67, blue: 0.93, alpha: 1.0)
+    default: color = UIColor(red: 42.0 / 255.0, green: 171.0 / 255.0, blue: 238.0 / 255.0, alpha: 1.0)
     }
     return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
         let bounds = CGRect(x: 0.0, y: 0.0, width: size, height: size)
@@ -52,7 +57,7 @@ public func nexgramInternalLogo(size: CGFloat = 30.0, choice override: String? =
 final class NexgramLogoPicker: UITableViewController {
     private let russian: Bool
     private let selected: () -> Void
-    private let values = ["blue", "violet", "dark", "app"]
+    private let values = ["duck", "blue", "violet", "dark", "app"]
     init(russian: Bool, selected: @escaping () -> Void) {
         self.russian = russian
         self.selected = selected
@@ -69,10 +74,10 @@ final class NexgramLogoPicker: UITableViewController {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         let choice = self.values[indexPath.row]
-        let current = UserDefaults.standard.string(forKey: "nexgram.internalLogo") ?? "blue"
+        let current = UserDefaults.standard.string(forKey: "nexgram.internalLogo") ?? "duck"
         cell.imageView?.image = nexgramInternalLogo(size: 30.0, choice: choice)
-        let ru = ["Синяя N", "Фиолетовая N", "Тёмная N", "Как иконка приложения"]
-        let en = ["Blue N", "Violet N", "Dark N", "Same as app icon"]
+        let ru = ["Утка", "Синяя N", "Фиолетовая N", "Тёмная N", "Как иконка приложения"]
+        let en = ["Duck", "Blue N", "Violet N", "Dark N", "Same as app icon"]
         cell.textLabel?.text = self.russian ? ru[indexPath.row] : en[indexPath.row]
         cell.accessoryType = current == choice ? .checkmark : .none
         return cell

@@ -308,8 +308,7 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
     private let theme: PresentationTheme
     private let hasOtherAccounts: Bool
     
-    private let animationNode: AnimatedStickerNode
-    private let managedAnimationNode: ManagedPhoneAnimationNode
+    private let animationNode: ASImageNode
     private let titleNode: ASTextNode
     private let titleActivateAreaNode: AccessibilityAreaNode
     private let noticeNode: ImmediateTextNode
@@ -393,11 +392,10 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         self.debugAction = debugAction
         self.hasOtherAccounts = hasOtherAccounts
         
-        self.animationNode = DefaultAnimatedStickerNodeImpl(lottieSettings: .noAccountFallback)
-        self.animationNode.setup(source: AnimatedStickerNodeLocalFileSource(name: "IntroPhone"), width: 256, height: 256, playbackMode: .once, mode: .direct(cachePathPrefix: nil))
-        
-        self.managedAnimationNode = ManagedPhoneAnimationNode(lottieSettings: .noAccountFallback)
-        self.managedAnimationNode.isHidden = true
+        self.animationNode = ASImageNode()
+        self.animationNode.displaysAsynchronously = false
+        self.animationNode.contentMode = .scaleAspectFit
+        self.animationNode.image = UIImage(bundleImageName: "Auth/NexgramLoginLogo")
         
         self.titleNode = ASTextNode()
         self.titleNode.isUserInteractionEnabled = true
@@ -443,7 +441,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         self.addSubnode(self.contactSyncNode)
         self.addSubnode(self.proceedNode)
         self.addSubnode(self.animationNode)
-        self.addSubnode(self.managedAnimationNode)
         self.contactSyncNode.isHidden = true
         
         self.noticeNode.highlightAttributeAction = { attributes in
@@ -472,11 +469,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         self.phoneAndCountryNode.hasNumberUpdated = { [weak self] hasNumber in
             self?.proceedNode.isEnabled = hasNumber
         }
-        self.phoneAndCountryNode.keyPressed = { [weak self] num in
-            if let strongSelf = self, !strongSelf.managedAnimationNode.isHidden {
-                strongSelf.managedAnimationNode.animate(num: num)
-            }
-        }
         
         if let account = account {
             self.tokenEventsDisposable.set((account.updateLoginTokenEvents
@@ -489,10 +481,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
             self?.checkPhone?()
         }
         
-        self.animationNode.completed = { [weak self] _ in
-            self?.animationNode.removeFromSupernode()
-            self?.managedAnimationNode.isHidden = false
-        }
     }
     
     deinit {
@@ -643,12 +631,10 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
             items.insert(AuthorizationLayoutItem(node: self.animationNode, size: animationSize, spacingBefore: AuthorizationLayoutItemSpacing(weight: 10.0, maxValue: 10.0), spacingAfter: AuthorizationLayoutItemSpacing(weight: 0.0, maxValue: 0.0)), at: 0)
             self.proceedNode.isHidden = false
             self.animationNode.isHidden = false
-            self.animationNode.visibility = true
         } else {
             insets.top = navigationBarHeight
             self.proceedNode.isHidden = true
             self.animationNode.isHidden = true
-            self.managedAnimationNode.isHidden = true
         }
         
         let contactSyncSize = self.contactSyncNode.updateLayout(width: maximumWidth)
@@ -668,11 +654,9 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         
         transition.updateFrame(node: self.proceedNode, frame: buttonFrame)
         
-        self.animationNode.updateLayout(size: animationSize)
         
         let _ = layoutAuthorizationItems(bounds: CGRect(origin: CGPoint(x: bandMinX, y: insets.top), size: CGSize(width: bandWidth, height: layout.size.height - insets.top - insets.bottom - additionalBottomInset)), items: items, transition: transition, failIfDoesNotFit: false)
         
-        transition.updateFrame(node: self.managedAnimationNode, frame: self.animationNode.frame)
         
         self.titleActivateAreaNode.frame = self.titleNode.frame
         self.noticeActivateAreaNode.accessibilityLabel = self.noticeNode.attributedText?.string ?? ""

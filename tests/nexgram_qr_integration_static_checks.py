@@ -21,7 +21,8 @@ assert 'self.nexgramGiftsLoaded' in qr and 'selected.reference == nil' in qr
 assert 'self.nexgramGifts.contains(where:' in qr and 'setShareTheme(peerId:' in qr
 assert 'self.nexgramGifts.filter({ $0.pinned && $0.visibleInProfile })' in qr
 assert 'frame.maxY <= 0.0 || frame.minY >= scene.screenCard.height' in export
-assert 'icon: nexgramInternalLogo(choice: "duck")' in row
+assert 'icon: nexgramInternalLogo()' in row
+assert '?? "duck"' in read("Swiftgram/SGSettingsUI/Sources/NexgramLogoPicker.swift")
 assert 'Показывать удалённые сообщения' in settings and 'Локальный Premium' in settings
 assert 'Папки с чатами' not in settings and 'Список чатов' not in settings
 assert 'getUniqueStarGift(slug: slug)' in collection

@@ -175,7 +175,7 @@ func sgPeerInfoSettingsItems(context: AccountContext, paymentsEnabled: Bool, pre
     }
 
     var items: [PeerInfoScreenItem] = []
-    items.append(PeerInfoScreenDisclosureItem(id: 1, label: swiftgramLabel, text: "Nexgram", icon: nexgramInternalLogo(choice: "duck"), action: {
+    items.append(PeerInfoScreenDisclosureItem(id: 1, label: swiftgramLabel, text: "Nexgram", icon: nexgramInternalLogo(), action: {
         interaction.openSettings(.swiftgram)
     }))
     return items
