@@ -2118,9 +2118,26 @@ final class QrStudioScreenComponent: Component {
             let isLight = backdrop.isLight
             let ink = self.look.ink.uiColor
             let context = component.context
+            // Snapshot pinned decorations separately; they stay outside the QR card.
+            let decorations: [QrStudioExportDecoration] = self.nexgramPinnedViews.values.compactMap { item in
+                guard let view = item.view, view.bounds.width > 0.0, view.bounds.height > 0.0 else { return nil }
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = canvas.scale
+                format.opaque = false
+                let image = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { renderer in
+                    view.layer.render(in: renderer.cgContext)
+                }
+                guard let cgImage = image.cgImage else { return nil }
+                return QrStudioExportDecoration(image: cgImage, frame: view.frame)
+            }
+            let finish: (QrStudioExportScene) -> Void = { scene in
+                var scene = scene
+                scene.decorations = decorations
+                completion(scene)
+            }
             switch backdrop {
             case let .color(palette):
-                completion(QrStudioExportScene(background: .mesh(palette.colors), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
+                finish(QrStudioExportScene(background: .mesh(palette.colors), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
                 return EmptyDisposable
             case .theme:
                 var snapshot: CGImage?
@@ -2133,7 +2150,7 @@ final class QrStudioScreenComponent: Component {
                     completion(nil)
                     return EmptyDisposable
                 }
-                completion(QrStudioExportScene(background: .image(snapshot), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
+                finish(QrStudioExportScene(background: .image(snapshot), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
                 return EmptyDisposable
             case let .emoji(items, palette):
                 let side = Int(56.0 * canvas.scale)
@@ -2143,7 +2160,7 @@ final class QrStudioScreenComponent: Component {
                 |> take(1)
                 |> deliverOnMainQueue).startStandalone(next: { stickers in
                     let loaded = stickers.map { $0 ?? QrStudioExportSticker(frames: [], period: 0.0) }
-                    completion(QrStudioExportScene(background: .emoji(colors: palette.colors, stickers: loaded, items: patternItems), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
+                    finish(QrStudioExportScene(background: .emoji(colors: palette.colors, stickers: loaded, items: patternItems), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
                 })
             case let .gift(gift):
                 let symbol = qrStudioDecodeExportSticker(context: context, file: gift.pattern, pixelSide: Int(28.0 * canvas.scale), tint: gift.patternColor.uiColor.withAlphaComponent(0.42), firstFrameOnly: true)
@@ -2152,7 +2169,7 @@ final class QrStudioScreenComponent: Component {
                 return (combineLatest(symbol, model)
                 |> take(1)
                 |> deliverOnMainQueue).startStandalone(next: { symbol, model in
-                    completion(QrStudioExportScene(background: .gift(inner: gift.inner, outer: gift.outer, symbol: symbol?.frames.first, model: model, items: patternItems), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
+                    finish(QrStudioExportScene(background: .gift(inner: gift.inner, outer: gift.outer, symbol: symbol?.frames.first, model: model, items: patternItems), card: cardImage, screenSize: screenSize, screenCard: screenCard, isLight: isLight))
                 })
             }
         }

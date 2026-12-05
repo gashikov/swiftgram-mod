@@ -15,6 +15,12 @@ struct QrStudioExportPatternItem {
     var hash: Double
 }
 
+struct QrStudioExportDecoration {
+    let image: CGImage
+    // Coordinates are relative to the card, outside its bounds.
+    let frame: CGRect
+}
+
 struct QrStudioExportScene {
     enum Background {
         case mesh([QrStudioColor])
@@ -28,6 +34,7 @@ struct QrStudioExportScene {
     var screenSize: CGSize
     var screenCard: CGRect
     var isLight: Bool
+    var decorations: [QrStudioExportDecoration] = []
 
     init(background: Background, card: CGImage, screenSize: CGSize, screenCard: CGRect, isLight: Bool) {
         self.background = background
@@ -184,6 +191,13 @@ func qrStudioDrawExportFrame(_ scene: QrStudioExportScene, canvas: QrStudioExpor
     context.scaleBy(x: 1.0, y: -1.0)
     context.draw(scene.card, in: CGRect(origin: CGPoint(), size: card.size))
     context.restoreGState()
+    for decoration in scene.decorations {
+        let frame = decoration.frame
+        // Never paint over the card or its quiet zone.
+        guard frame.maxY <= 0.0 || frame.minY >= scene.screenCard.height else { continue }
+        let center = CGPoint(x: card.minX + frame.midX * k, y: card.minY + frame.midY * k)
+        qrStudioDraw(decoration.image, center: center, side: frame.width * k, degrees: 0.0, alpha: 1.0, in: context)
+    }
     context.restoreGState()
 }
 
