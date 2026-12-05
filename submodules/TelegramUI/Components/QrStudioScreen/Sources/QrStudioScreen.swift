@@ -16,6 +16,7 @@ import GlassBackgroundComponent
 import WallpaperResources
 import Photos
 import DeviceAccess
+import GiftItemComponent
 
 final class QrStudioScreenComponent: Component {
     typealias EnvironmentType = ViewControllerComponentContainer.Environment
@@ -168,6 +169,9 @@ final class QrStudioScreenComponent: Component {
         private var unicodeEmojiFiles: [String: TelegramMediaFile] = [:]
         private var giftsContext: ProfileGiftsContext?
         private var giftsDisposable: Disposable?
+        private var nexgramGiftsDisposable: Disposable?
+        private var nexgramGifts: [NexgramLocalGift] = []
+        private var nexgramPinnedViews: [String: ComponentView<Empty>] = [:]
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -271,7 +275,36 @@ final class QrStudioScreenComponent: Component {
             self.backdropsDisposable?.dispose()
             self.customEmojiDisposable?.dispose()
             self.giftsDisposable?.dispose()
+            self.nexgramGiftsDisposable?.dispose()
             self.serverEmojiDisposable.dispose()
+        }
+
+        private func updateNexgramPinnedGifts(cardView: UIView, cardSize: CGSize, component: QrStudioScreenComponent, theme: PresentationTheme, strings: PresentationStrings) {
+            let pinned = Array(self.nexgramGifts.filter { $0.pinned && $0.visibleInProfile }.prefix(6))
+            let valid = Set(pinned.map { $0.gift.slug.lowercased() })
+            for slug in Array(self.nexgramPinnedViews.keys) where !valid.contains(slug) {
+                self.nexgramPinnedViews.removeValue(forKey: slug)?.view?.removeFromSuperview()
+            }
+            let side: CGFloat = 32.0
+            for (index, record) in pinned.enumerated() {
+                let slug = record.gift.slug.lowercased()
+                let item: ComponentView<Empty>
+                if let current = self.nexgramPinnedViews[slug] { item = current }
+                else { item = ComponentView<Empty>(); self.nexgramPinnedViews[slug] = item }
+                let _ = item.update(transition: .immediate, component: AnyComponent(GiftItemComponent(
+                    context: component.context, style: .glass, theme: theme, strings: strings,
+                    subject: .uniqueGift(gift: record.gift, price: nil), ribbon: nil,
+                    isSelected: false, mode: .grid, selectionStyle: .inner, action: {}
+                )), environment: {}, containerSize: CGSize(width: side, height: side))
+                if let view = item.view {
+                    if view.superview !== cardView { cardView.addSubview(view) }
+                    view.isUserInteractionEnabled = false
+                    let column = index % 3
+                    let x = (cardSize.width - side * 3.0 - 8.0) / 2.0 + CGFloat(column) * (side + 4.0)
+                    let y = index < 3 ? -side - 4.0 : cardSize.height + 4.0
+                    view.frame = CGRect(x: x, y: y, width: side, height: side)
+                }
+            }
         }
 
         private func loadGifts(component: QrStudioScreenComponent) {
@@ -280,6 +313,16 @@ final class QrStudioScreenComponent: Component {
             }
             let giftsContext = ProfileGiftsContext(account: component.context.account, peerId: component.peer.id, filter: [.unique, .displayed, .hidden])
             self.giftsContext = giftsContext
+            if component.peer.id == component.context.account.peerId {
+                self.nexgramGiftsDisposable = (nexgramLocalGifts(account: component.context.account)
+                |> deliverOnMainQueue).start(next: { [weak self] records in
+                    guard let self else { return }
+                    self.nexgramGifts = records
+                    if self.loadedGifts == nil { self.loadedGifts = [] }
+                    self.applyLoadedGifts()
+                    self.requestUpdate(transition: .immediate)
+                })
+            }
             self.giftsDisposable = (giftsContext.state
             |> deliverOnMainQueue).startStrict(next: { [weak self] state in
                 guard let self else {
@@ -304,6 +347,11 @@ final class QrStudioScreenComponent: Component {
 
         private func mergedGifts(_ loadedGifts: [QrStudioGift], isComplete: Bool) -> [QrStudioGift] {
             var gifts = loadedGifts
+            for record in self.nexgramGifts {
+                guard let gift = qrStudioGift(record.gift, reference: nil),
+                      !gifts.contains(where: { $0.id == gift.id || $0.gift.slug.lowercased() == gift.gift.slug.lowercased() }) else { continue }
+                gifts.append(gift)
+            }
             for extra in isComplete ? [] : [self.localGift, self.serverGift] {
                 if let extra, !gifts.contains(where: { $0.id == extra.id }) {
                     gifts.append(extra)
@@ -634,6 +682,11 @@ final class QrStudioScreenComponent: Component {
                 return
             }
             let context = component.context
+            // A local collectible is only a device-side decoration, never a share-theme update.
+            if self.look.kind == .gift, let selected = self.look.selectedGift,
+               self.nexgramGifts.contains(where: { $0.gift.id == selected.id || $0.gift.slug.lowercased() == selected.gift.slug.lowercased() }) {
+                return
+            }
             let settings = self.currentSettings()
             let local = settings.serverLook(hasPremium: context.isPremium)
             guard local != self.syncedServerLook else {
@@ -2324,6 +2377,7 @@ final class QrStudioScreenComponent: Component {
                     cardView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.handleStageTap(_:))))
                 }
                 cardView.bounds = CGRect(origin: CGPoint(), size: cardSize)
+                self.updateNexgramPinnedGifts(cardView: cardView, cardSize: cardSize, component: component, theme: environment.theme, strings: environment.strings)
             }
             self.cardSize = cardSize
 
