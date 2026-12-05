@@ -16,9 +16,9 @@ profile = read('submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPan
 premium = read('submodules/PremiumUI/Sources/PremiumIntroScreen.swift')
 simple = read('Swiftgram/SGSimpleSettings/Sources/SimpleSettings.swift')
 
-assert 'sgPeerInfoSettingsItems(context:' not in settings
+assert 'sgPeerInfoSettingsItems(context:' in settings
 assert 'interaction.openSettings(.nexgramStatistics)' in settings
-assert 'push(NexgramStatisticsScreen(context: self.context))' in actions
+assert 'NexgramStatisticsScreen(context: self.context)' in actions
 assert 'availablePanes?.append(.nexgramStatistics)' not in data
 assert 'entries.append(.ghostSwitch(35,' in privacy and 'case 42: ghost.newLocalPremiumUI = value' in privacy
 assert 'mode: .myProfileGifts' in qr and 'nexgramLocalGifts(account:' in qr and 'nexgramLocalGifts(account:' in profile

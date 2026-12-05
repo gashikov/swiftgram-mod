@@ -171,6 +171,7 @@ final class QrStudioScreenComponent: Component {
         private var giftsDisposable: Disposable?
         private var nexgramGiftsDisposable: Disposable?
         private var nexgramGifts: [NexgramLocalGift] = []
+        private var nexgramGiftsLoaded = false
         private var nexgramPinnedViews: [String: ComponentView<Empty>] = [:]
 
         override init(frame: CGRect) {
@@ -318,8 +319,13 @@ final class QrStudioScreenComponent: Component {
                 |> deliverOnMainQueue).start(next: { [weak self] records in
                     guard let self else { return }
                     self.nexgramGifts = records
+                    self.nexgramGiftsLoaded = true
                     if self.loadedGifts == nil { self.loadedGifts = [] }
                     self.applyLoadedGifts()
+                    if let component = self.component, self.isLookLoaded && !self.isLookModified {
+                        self.applyRawSettings(context: component.context)
+                    }
+                    self.applyServerLookIfNeeded()
                     self.requestUpdate(transition: .immediate)
                 })
             }
@@ -597,6 +603,14 @@ final class QrStudioScreenComponent: Component {
 
         private func applyServerLookIfNeeded() {
             guard let component = self.component, let serverLook = self.pendingServerLook, self.isLookLoaded else {
+                return
+            }
+            if component.peer.id == component.context.account.peerId && !self.nexgramGiftsLoaded {
+                return
+            }
+            if let settings = self.rawSettings, settings.kind == QrStudioLook.Kind.gift.rawValue,
+               let giftId = settings.giftId, self.nexgramGifts.contains(where: { $0.gift.id == giftId }) {
+                self.pendingServerLook = nil
                 return
             }
             if case let .gift(giftId) = serverLook, !self.areGiftsLoaded, !self.look.gifts.contains(where: { $0.id == giftId }) {
