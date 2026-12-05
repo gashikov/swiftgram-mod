@@ -1135,7 +1135,7 @@ final class GiftsListView: UIView {
             && self.profileGifts.collectionId == nil && !self.isReordering
             && self.profileGifts.currentState.map { $0.filter == .All } == true
         self.localGiftsTitle.isHidden = !showLocal
-        let showAdd = showLocal
+        let showAdd = showLocal && SGSimpleSettings.shared.nexgramShowProfileAdd(accountId: self.context.account.peerId.toInt64())
         self.localGiftsAddButton.isHidden = !showAdd
         self.localGiftsCatalogButton.isHidden = !showAdd
         var validLocalSlugs = Set<String>()
