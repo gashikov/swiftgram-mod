@@ -362,12 +362,8 @@ final class QrStudioScreenComponent: Component {
         private static let giftsFirstPageSize = 30
 
         private func mergedGifts(_ loadedGifts: [QrStudioGift], isComplete: Bool) -> [QrStudioGift] {
-            var gifts = loadedGifts
-            for record in self.nexgramGifts {
-                guard let gift = qrStudioGift(record.gift, reference: nil),
-                      !gifts.contains(where: { $0.id == gift.id || $0.gift.slug.lowercased() == gift.gift.slug.lowercased() }) else { continue }
-                gifts.append(gift)
-            }
+            let local = self.nexgramGifts.compactMap { qrStudioGift($0.gift, reference: nil) }
+            var gifts = qrStudioMergeUniqueGifts(loadedGifts, local, id: { $0.id }, slug: { $0.gift.slug })
             for extra in isComplete ? [] : [self.localGift, self.serverGift] {
                 if let extra, !gifts.contains(where: { $0.id == extra.id }) {
                     gifts.append(extra)
