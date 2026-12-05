@@ -135,6 +135,9 @@ final class NexgramCollectionController: UITableViewController {
                 self.message(self.russian ? "Неверная ссылка на подарок." : "Invalid gift link.")
                 return
             }
+            let spinner = UIActivityIndicatorView(style: .medium)
+            spinner.startAnimating()
+            self.navigationItem.titleView = spinner
             let lookup = self.context.engine.payments.getUniqueStarGift(slug: slug)
             |> map { gift -> GiftLookup in .gift(gift) }
             |> `catch` { error -> Signal<GiftLookup, NoError> in
@@ -148,6 +151,7 @@ final class NexgramCollectionController: UITableViewController {
             |> deliverOnMainQueue
             self.fetchDisposable.set(lookup.start(next: { [weak self] result in
                 guard let self else { return }
+                self.navigationItem.titleView = nil
                 switch result {
                 case let .gift(gift):
                     guard gift.slug.lowercased() == slug.lowercased() else {
@@ -169,7 +173,9 @@ final class NexgramCollectionController: UITableViewController {
                             }
                         }))
                     }))
-                    self.present(preview, animated: true)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                        self?.present(preview, animated: true)
+                    }
                 case .invalid: self.message(self.russian ? "Подарок по этой ссылке не найден." : "No gift was found for this link.")
                 case .burned: self.message(self.russian ? "Этот подарок уничтожен." : "This gift was burned.")
                 case .unavailable: self.message(self.russian ? "Не удалось получить подарок. Проверьте подключение к сети и повторите попытку." : "Could not retrieve the gift. Check your network connection and try again.")
@@ -197,6 +203,8 @@ final class NexgramCollectionController: UITableViewController {
     private func message(_ text: String) {
         let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
-        self.present(alert, animated: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.present(alert, animated: true)
+        }
     }
 }

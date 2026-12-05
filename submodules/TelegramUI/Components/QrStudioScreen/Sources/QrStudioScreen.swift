@@ -355,6 +355,7 @@ final class QrStudioScreenComponent: Component {
                 }
                 self.loadedGifts = gifts
                 self.applyLoadedGifts()
+                self.requestUpdate(transition: .immediate)
             })
         }
 
