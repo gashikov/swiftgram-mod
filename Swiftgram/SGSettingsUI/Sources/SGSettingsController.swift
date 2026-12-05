@@ -234,7 +234,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     return filterSGItemListUIEntrires(entries: entries, by: state.searchQuery)
 }
 
-public func sgSettingsController(context: AccountContext, openStatistics: (() -> Void)? = nil) -> ViewController {
+public func sgSettingsController(context: AccountContext, openStatistics: (() -> Void)? = nil, openGift: ((NexgramLocalGift, UIViewController) -> Void)? = nil) -> ViewController {
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var pushControllerImpl: ((ViewController) -> Void)?
     var presentLocalPhoneInput: (() -> Void)?
@@ -785,7 +785,7 @@ public func sgSettingsController(context: AccountContext, openStatistics: (() ->
     }
     presentNexgramCollection = { [weak controller, weak context] in
         guard let controller, let context else { return }
-        controller.present(UINavigationController(rootViewController: NexgramCollectionController(context: context)), animated: true)
+        controller.present(UINavigationController(rootViewController: NexgramCollectionController(context: context, openGift: openGift)), animated: true)
     }
     presentLocalPhoneInput = { [weak controller, weak context] in
         guard let controller, let context else { return }

@@ -9,13 +9,15 @@ import TelegramCore
 final class NexgramCollectionController: UITableViewController {
     private let context: AccountContext
     private let russian: Bool
+    private let openGift: ((NexgramLocalGift, UIViewController) -> Void)?
     private var gifts: [NexgramLocalGift] = []
     private var giftDisposable: Disposable?
     private let fetchDisposable = MetaDisposable()
     private var accountId: Int64 { self.context.account.peerId.toInt64() }
 
-    init(context: AccountContext) {
+    init(context: AccountContext, openGift: ((NexgramLocalGift, UIViewController) -> Void)? = nil) {
         self.context = context
+        self.openGift = openGift
         self.russian = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.lowercased().hasPrefix("ru")
         super.init(style: .grouped)
     }
@@ -91,7 +93,8 @@ final class NexgramCollectionController: UITableViewController {
             default: break
             }
         } else if indexPath.section == 1 {
-            self.manageGift(self.gifts[indexPath.row])
+            let gift = self.gifts[indexPath.row]
+            if let openGift = self.openGift { openGift(gift, self) } else { self.manageGift(gift) }
         } else {
             let name = SGSimpleSettings.shared.nexgramLocalUsernames(accountId: self.accountId)[indexPath.row]
             let sheet = UIAlertController(title: "@" + name, message: self.russian ? "Имя не является публичным адресом." : "Not a public address.", preferredStyle: .actionSheet)

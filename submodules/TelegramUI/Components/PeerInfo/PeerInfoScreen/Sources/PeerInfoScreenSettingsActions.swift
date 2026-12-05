@@ -9,6 +9,7 @@ import SwiftSignalKit
 import TelegramCore
 import SettingsUI
 import PeerInfoStoryGridScreen
+import PeerInfoVisualMediaPaneNode
 import CallListUI
 import PassportUI
 import AccountUtils
@@ -58,6 +59,14 @@ extension PeerInfoScreenNode {
             self.controller?.push(sgSettingsController(context: self.context, openStatistics: { [weak self] in
                 guard let self else { return }
                 self.controller?.push(NexgramStatisticsScreen(context: self.context))
+            }, openGift: { [weak self] record, presenter in
+                guard let self, let controller = self.controller else { return }
+                let context = self.context
+                presenter.dismiss(animated: true) { [weak controller] in
+                    guard let controller else { return }
+                    let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                    nexgramPresentLocalGiftDetails(context: context, controller: controller, presentationData: presentationData, record: record)
+                }
             }))
         case .nexgramStatistics:
             push(NexgramStatisticsScreen(context: self.context))
