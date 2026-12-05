@@ -292,8 +292,8 @@ final class QrStudioScreenComponent: Component {
             for slug in Array(self.nexgramPinnedViews.keys) where !valid.contains(slug) {
                 self.nexgramPinnedViews.removeValue(forKey: slug)?.view?.removeFromSuperview()
             }
-            let side: CGFloat = 32.0
             for (index, gift) in pinned.enumerated() {
+                let frame = qrStudioPinnedGiftFrame(index: index, cardSize: cardSize)
                 let slug = gift.slug.lowercased()
                 let item: ComponentView<Empty>
                 if let current = self.nexgramPinnedViews[slug] { item = current }
@@ -302,14 +302,11 @@ final class QrStudioScreenComponent: Component {
                     context: component.context, style: .glass, theme: theme, strings: strings,
                     subject: .uniqueGift(gift: gift, price: nil), ribbon: nil,
                     isSelected: false, mode: .grid, selectionStyle: .inner, action: {}
-                )), environment: {}, containerSize: CGSize(width: side, height: side))
+                )), environment: {}, containerSize: frame.size)
                 if let view = item.view {
                     if view.superview !== cardView { cardView.addSubview(view) }
                     view.isUserInteractionEnabled = false
-                    let column = index % 3
-                    let x = (cardSize.width - side * 3.0 - 8.0) / 2.0 + CGFloat(column) * (side + 4.0)
-                    let y = index < 3 ? -side - 4.0 : cardSize.height + 4.0
-                    view.frame = CGRect(x: x, y: y, width: side, height: side)
+                    view.frame = frame
                 }
             }
         }
