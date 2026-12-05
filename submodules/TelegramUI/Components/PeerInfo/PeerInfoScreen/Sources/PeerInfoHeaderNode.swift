@@ -621,20 +621,21 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         let actionButtonKeys: [PeerInfoHeaderButtonKey] = (self.isSettings || self.isMyProfile) ? [] : peerInfoHeaderActionButtons(peer: peer, isSecretChat: isSecretChat, isContact: isContact)
         let buttonKeys: [PeerInfoHeaderButtonKey] = (self.isSettings || self.isMyProfile) ? [] : peerInfoHeaderButtons(peer: peer, cachedData: cachedData, isOpenedFromChat: self.isOpenedFromChat, isExpanded: true, videoCallsEnabled: width > 320.0 && self.videoCallsEnabled, isSecretChat: isSecretChat, isContact: isContact, threadInfo: threadData?.info)
         
-        let localAppearanceEnabled = SGSimpleSettings.shared.newLocalPremiumUI && peer?.id == self.context.account.peerId && (self.isSettings || self.isMyProfile)
+        let isOwnAppearance = peer?.id == self.context.account.peerId && (self.isSettings || self.isMyProfile)
+        let localAppearanceEnabled = SGSimpleSettings.shared.newLocalPremiumUI && isOwnAppearance
         let localAccountId = self.context.account.peerId.toInt64()
         let localStatusId = localAppearanceEnabled ? SGSimpleSettings.shared.localEmojiStatus(accountId: localAccountId) : nil
         let localEmojiStatus = localStatusId.map { PeerEmojiStatus(content: .emoji(fileId: $0), expirationDate: nil) }
-        let localGiftStatus = localAppearanceEnabled ? SGSimpleSettings.shared.localGiftStatusData(accountId: localAccountId).flatMap { try? JSONDecoder().decode(PeerEmojiStatus.self, from: $0) } : nil
+        let localGiftStatus = isOwnAppearance ? SGSimpleSettings.shared.localGiftStatusData(accountId: localAccountId).flatMap { try? JSONDecoder().decode(PeerEmojiStatus.self, from: $0) } : nil
         let localStatus = localGiftStatus ?? localEmojiStatus
         let effectiveStatus = localStatus ?? peer?.emojiStatus
-        let localColor = localAppearanceEnabled ? SGSimpleSettings.shared.localProfileColor(accountId: localAccountId).map { PeerNameColor(rawValue: $0) } : nil
+        let localColor = localAppearanceEnabled && localGiftStatus == nil ? SGSimpleSettings.shared.localProfileColor(accountId: localAccountId).map { PeerNameColor(rawValue: $0) } : nil
         let effectiveProfileColor = localColor ?? peer?.effectiveProfileColor
         let backgroundCoverSubject: PeerInfoCoverComponent.Subject?
         var backgroundCoverAnimateIn = false
         var backgroundDefaultHeight: CGFloat = 254.0
         var hasBackground = false
-        let localBackgroundEmoji = localAppearanceEnabled ? SGSimpleSettings.shared.localProfileBackgroundEmoji(accountId: localAccountId) : nil
+        let localBackgroundEmoji = localAppearanceEnabled && localGiftStatus == nil ? SGSimpleSettings.shared.localProfileBackgroundEmoji(accountId: localAccountId) : nil
         if let status = effectiveStatus, case .starGift = status.content, localColor == nil, localBackgroundEmoji == nil {
             backgroundCoverSubject = .status(status)
             if !self.didSetupBackgroundCover {

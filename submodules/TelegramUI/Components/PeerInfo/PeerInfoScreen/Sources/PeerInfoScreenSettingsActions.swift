@@ -55,7 +55,10 @@ extension PeerInfoScreenNode {
         }
         switch section {
         case .swiftgram:
-            self.controller?.push(sgSettingsController(context: self.context))
+            self.controller?.push(sgSettingsController(context: self.context, openStatistics: { [weak self] in
+                guard let self else { return }
+                self.controller?.push(NexgramStatisticsScreen(context: self.context))
+            }))
         case .nexgramStatistics:
             push(NexgramStatisticsScreen(context: self.context))
         case .swiftgramPro:

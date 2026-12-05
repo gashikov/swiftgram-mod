@@ -234,7 +234,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     return filterSGItemListUIEntrires(entries: entries, by: state.searchQuery)
 }
 
-public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int? = nil*/) -> ViewController {
+public func sgSettingsController(context: AccountContext, openStatistics: (() -> Void)? = nil) -> ViewController {
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var pushControllerImpl: ((ViewController) -> Void)?
     var presentLocalPhoneInput: (() -> Void)?
@@ -677,11 +677,10 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             case .nexgramCollection:
                 presentNexgramCollection?()
             case .nexgramStatistics:
-                pushControllerImpl?(nexgramLocalStatisticsController(context: context))
+                if let openStatistics { openStatistics() } else { pushControllerImpl?(nexgramLocalStatisticsController(context: context)) }
             case .nexgramLogo:
                 presentNexgramLogo?()
             case .localPhoneNumber:
-                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
                 presentLocalPhoneInput?()
             case .resetLocalProfile:
                 let presentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -706,39 +705,7 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
                 // Disabled until a picker can guarantee fully offline asset access.
                 break
             case .localProfileColor, .localNameColor:
-                guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
-                let isNameColor = link == .localNameColor
-                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                let lang = presentationData.strings.baseLanguageCode
-                let sheet = ActionSheetController(presentationData: presentationData)
-                let accountId = context.account.peerId.toInt64()
-                var items: [ActionSheetItem] = []
-                let keys = ["red", "orange", "violet", "green", "cyan", "blue", "pink"]
-                for (index, key) in keys.enumerated() {
-                    items.append(ActionSheetButtonItem(title: i18n("Nexgram.LocalAppearance.Color.\(key)", lang), color: .accent, action: { [weak sheet] in
-                        sheet?.dismissAnimated()
-                        guard SGSimpleSettings.shared.newLocalPremiumUI else { return }
-                        if isNameColor {
-                            SGSimpleSettings.shared.setLocalNameColor(Int32(index), accountId: accountId)
-                        } else {
-                            SGSimpleSettings.shared.setLocalProfileColor(Int32(index), accountId: accountId)
-                        }
-                        simplePromise.set(true)
-                    }))
-                }
-                items.append(ActionSheetButtonItem(title: i18n(isNameColor ? "Nexgram.LocalAppearance.ResetNameColor" : "Nexgram.LocalAppearance.ResetColor", lang), color: .destructive, action: { [weak sheet] in
-                    sheet?.dismissAnimated()
-                    if isNameColor {
-                        SGSimpleSettings.shared.setLocalNameColor(nil, accountId: accountId)
-                    } else {
-                        SGSimpleSettings.shared.setLocalProfileColor(nil, accountId: accountId)
-                    }
-                    simplePromise.set(true)
-                }))
-                sheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
-                    ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak sheet] in sheet?.dismissAnimated() })
-                ])])
-                presentControllerImpl?(sheet, ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
+                pushControllerImpl?(UserAppearanceScreen(context: context, focusOnItemTag: link == .localNameColor ? .name : .profile))
             case .contentSettings:
                 let _ = (getSGSettingsURL(context: context) |> deliverOnMainQueue).start(next: { [weak context] url in
                     guard let strongContext = context else {
