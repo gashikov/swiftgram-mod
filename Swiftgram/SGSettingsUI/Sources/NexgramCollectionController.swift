@@ -158,9 +158,7 @@ final class NexgramCollectionController: UITableViewController {
                         self.message(self.russian ? "Ответ не совпадает с запрошенным подарком." : "The response does not match the requested gift.")
                         return
                     }
-                    let preview = UIAlertController(title: "\(gift.title) #\(gift.number)", message: self.russian ? "Локальный предпросмотр. Владение не изменится." : "Local preview. Ownership will not change.", preferredStyle: .alert)
-                    preview.addAction(UIAlertAction(title: self.russian ? "Отмена" : "Cancel", style: .cancel))
-                    preview.addAction(UIAlertAction(title: self.russian ? "Добавить" : "Add", style: .default, handler: { [weak self] _ in
+                    let preview = NexgramGiftImportPreviewController(context: self.context, gift: gift, add: { [weak self] in
                         guard let self else { return }
                         self.fetchDisposable.set((nexgramSaveLocalGift(account: self.context.account, requestedSlug: slug, gift: gift) |> deliverOnMainQueue).start(next: { [weak self] result in
                             guard let self else { return }
@@ -172,7 +170,7 @@ final class NexgramCollectionController: UITableViewController {
                             default: self.message(self.russian ? "Не удалось добавить подарок." : "Could not add the gift.")
                             }
                         }))
-                    }))
+                    })
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                         self?.present(preview, animated: true)
                     }
