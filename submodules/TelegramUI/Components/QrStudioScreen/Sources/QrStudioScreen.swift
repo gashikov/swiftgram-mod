@@ -349,7 +349,7 @@ final class QrStudioScreenComponent: Component {
                     gifts.append(studioGift)
                     if item.pinnedToTop && item.savedToProfile { pinned.append(gift) }
                 }
-                self.serverPinnedGifts = pinned
+                self.serverPinnedGifts = component.peer.id == component.context.account.peerId ? pinned : []
                 guard case .ready = state.dataState else {
                     return
                 }
@@ -702,10 +702,12 @@ final class QrStudioScreenComponent: Component {
                 return
             }
             let context = component.context
-            // A local collectible is only a device-side decoration, never a share-theme update.
-            if self.look.kind == .gift, let selected = self.look.selectedGift,
-               self.nexgramGifts.contains(where: { $0.gift.id == selected.id || $0.gift.slug.lowercased() == selected.gift.slug.lowercased() }) {
-                return
+            // Wait for local provenance before synchronizing: a saved local look
+            // must never become a Telegram share-theme update during a fast close.
+            if component.peer.id == context.account.peerId && !self.nexgramGiftsLoaded { return }
+            if self.look.kind == .gift, let selected = self.look.selectedGift {
+                if self.nexgramGifts.contains(where: { $0.gift.id == selected.id || $0.gift.slug.lowercased() == selected.gift.slug.lowercased() }) { return }
+                if selected.reference == nil && !(self.loadedGifts ?? []).contains(where: { $0.id == selected.id || $0.gift.slug.lowercased() == selected.gift.slug.lowercased() }) { return }
             }
             let settings = self.currentSettings()
             let local = settings.serverLook(hasPremium: context.isPremium)
