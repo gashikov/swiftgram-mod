@@ -118,19 +118,61 @@ final class NexgramCollectionController: UITableViewController {
         }))
         self.present(alert, animated: true)
     }
+    private enum GiftLookup {
+        case gift(StarGift.UniqueGift)
+        case invalid
+        case unavailable
+        case burned
+    }
+
     private func addGift() {
-        let alert = UIAlertController(title: self.russian ? "Подарок по ссылке" : "Gift by link", message: self.russian ? "Вставьте ссылку t.me/nft/…" : "Paste a t.me/nft/… link", preferredStyle: .alert)
-        alert.addTextField { $0.placeholder = "https://t.me/nft/…"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
+        let alert = UIAlertController(title: self.russian ? "Подарок по ссылке" : "Gift by link", message: self.russian ? "Вставьте ссылку на подарок. Это не переносит владение." : "Paste a gift link. This does not transfer ownership.", preferredStyle: .alert)
+        alert.addTextField { $0.placeholder = "https://t.me/nft/PlushPepe-1"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no; $0.keyboardType = .URL }
         alert.addAction(UIAlertAction(title: self.russian ? "Отмена" : "Cancel", style: .cancel))
-        alert.addAction(UIAlertAction(title: self.russian ? "Добавить" : "Add", style: .default, handler: { [weak self, weak alert] _ in
+        alert.addAction(UIAlertAction(title: self.russian ? "Найти" : "Find", style: .default, handler: { [weak self, weak alert] _ in
             guard let self else { return }
-            let input = alert?.textFields?.first?.text ?? ""
-            self.fetchDisposable.set((nexgramFetchAndSaveLocalGift(account: self.context.account, input: input) |> deliverOnMainQueue).start(next: { [weak self] result in
+            guard let slug = nexgramLocalGiftSlug(from: alert?.textFields?.first?.text ?? "") else {
+                self.message(self.russian ? "Неверная ссылка на подарок." : "Invalid gift link.")
+                return
+            }
+            let lookup = self.context.engine.payments.getUniqueStarGift(slug: slug)
+            |> map { gift -> GiftLookup in .gift(gift) }
+            |> `catch` { error -> Signal<GiftLookup, NoError> in
+                switch error {
+                case .invalidSlug: return .single(.invalid)
+                case .alreadyBurned: return .single(.burned)
+                case .generic: return .single(.unavailable)
+                }
+            }
+            |> timeout(20.0, queue: Queue.mainQueue(), alternate: .single(.unavailable))
+            |> deliverOnMainQueue
+            self.fetchDisposable.set(lookup.start(next: { [weak self] result in
                 guard let self else { return }
                 switch result {
-                case .saved: self.message(self.russian ? "Подарок добавлен и доступен офлайн." : "Gift added and available offline.")
-                case .savedWithoutOfflineMedia: self.message(self.russian ? "Запись добавлена, но медиа недоступно офлайн. Повторите добавление при наличии сети." : "Record added, but media is not available offline. Add it again while online.")
-                default: self.message(self.russian ? "Не удалось получить экземпляр. Проверьте ссылку и соединение." : "Could not retrieve the gift. Check the link and connection.")
+                case let .gift(gift):
+                    guard gift.slug.lowercased() == slug.lowercased() else {
+                        self.message(self.russian ? "Ответ не совпадает с запрошенным подарком." : "The response does not match the requested gift.")
+                        return
+                    }
+                    let preview = UIAlertController(title: "\(gift.title) #\(gift.number)", message: self.russian ? "Локальный предпросмотр. Владение не изменится." : "Local preview. Ownership will not change.", preferredStyle: .alert)
+                    preview.addAction(UIAlertAction(title: self.russian ? "Отмена" : "Cancel", style: .cancel))
+                    preview.addAction(UIAlertAction(title: self.russian ? "Добавить" : "Add", style: .default, handler: { [weak self] _ in
+                        guard let self else { return }
+                        self.fetchDisposable.set((nexgramSaveLocalGift(account: self.context.account, requestedSlug: slug, gift: gift) |> deliverOnMainQueue).start(next: { [weak self] result in
+                            guard let self else { return }
+                            switch result {
+                            case .saved: self.message(self.russian ? "Подарок добавлен." : "Gift added.")
+                            case .savedWithoutOfflineMedia: self.message(self.russian ? "Подарок добавлен, но медиа ещё не сохранено офлайн." : "Gift added, but media was not saved offline.")
+                            case .collectionFull: self.message(self.russian ? "Достигнут лимит коллекции." : "Collection limit reached.")
+                            case .encodingFailed: self.message(self.russian ? "Не удалось сохранить подарок на устройстве." : "Could not save the gift on this device.")
+                            default: self.message(self.russian ? "Не удалось добавить подарок." : "Could not add the gift.")
+                            }
+                        }))
+                    }))
+                    self.present(preview, animated: true)
+                case .invalid: self.message(self.russian ? "Подарок по этой ссылке не найден." : "No gift was found for this link.")
+                case .burned: self.message(self.russian ? "Этот подарок уничтожен." : "This gift was burned.")
+                case .unavailable: self.message(self.russian ? "Не удалось получить подарок. Проверьте подключение к сети и повторите попытку." : "Could not retrieve the gift. Check your network connection and try again.")
                 }
             }))
         }))

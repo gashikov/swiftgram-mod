@@ -15,7 +15,14 @@ public func nexgramLocalGiftSlug(from input: String) -> String? {
     let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty, trimmed.utf8.count <= 256 else { return nil }
     let slug: String
-    if trimmed.contains("://") || trimmed.lowercased().hasPrefix("t.me/") {
+    if trimmed.lowercased().hasPrefix("tg://") {
+        guard let url = URLComponents(string: trimmed), url.scheme?.lowercased() == "tg",
+              url.host?.lowercased() == "nft", url.user == nil, url.password == nil,
+              url.port == nil, url.path.isEmpty, url.fragment == nil,
+              let query = url.queryItems, query.count == 1, query[0].name == "slug",
+              let value = query[0].value else { return nil }
+        slug = value
+    } else if trimmed.contains("://") || trimmed.lowercased().hasPrefix("t.me/") {
         let link = trimmed.contains("://") ? trimmed : "https://" + trimmed
         guard let url = URLComponents(string: link),
               url.scheme?.lowercased() == "https",

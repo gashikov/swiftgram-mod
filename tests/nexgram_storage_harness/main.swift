@@ -29,6 +29,10 @@ func _internal_getUniqueStarGift(account: Account, slug: String) -> Signal<StarG
     return .fail(.failure)
 }
 
+precondition(nexgramLocalGiftSlug(from: "https://t.me/nft/PlushPepe-1") == "PlushPepe-1")
+precondition(nexgramLocalGiftSlug(from: "tg://nft?slug=PlushPepe-1") == "PlushPepe-1")
+precondition(nexgramLocalGiftSlug(from: "tg://nft?slug=PlushPepe-1&slug=Other-2") == nil)
+precondition(nexgramLocalGiftSlug(from: "https://evil.example/nft/PlushPepe-1") == nil)
 let account = Account(777)
 let first = NexgramLocalGift(gift: .init("Duck-1", 1), addedAt: 101, pinned: false, visibleInProfile: true)
 let second = NexgramLocalGift(gift: .init("Duck-2", 2), addedAt: 102, pinned: true, visibleInProfile: false)
