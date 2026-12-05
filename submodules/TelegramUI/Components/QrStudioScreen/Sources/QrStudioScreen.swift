@@ -172,6 +172,7 @@ final class QrStudioScreenComponent: Component {
         private var nexgramGiftsDisposable: Disposable?
         private var nexgramGifts: [NexgramLocalGift] = []
         private var nexgramGiftsLoaded = false
+        private var serverPinnedGifts: [StarGift.UniqueGift] = []
         private var nexgramPinnedViews: [String: ComponentView<Empty>] = [:]
 
         override init(frame: CGRect) {
@@ -281,20 +282,25 @@ final class QrStudioScreenComponent: Component {
         }
 
         private func updateNexgramPinnedGifts(cardView: UIView, cardSize: CGSize, component: QrStudioScreenComponent, theme: PresentationTheme, strings: PresentationStrings) {
-            let pinned = Array(self.nexgramGifts.filter { $0.pinned && $0.visibleInProfile }.prefix(6))
-            let valid = Set(pinned.map { $0.gift.slug.lowercased() })
+            var pinned: [StarGift.UniqueGift] = []
+            var seen = Set<String>()
+            for gift in self.serverPinnedGifts + self.nexgramGifts.filter({ $0.pinned && $0.visibleInProfile }).map({ $0.gift }) {
+                if seen.insert(gift.slug.lowercased()).inserted { pinned.append(gift) }
+                if pinned.count == 6 { break }
+            }
+            let valid = Set(pinned.map { $0.slug.lowercased() })
             for slug in Array(self.nexgramPinnedViews.keys) where !valid.contains(slug) {
                 self.nexgramPinnedViews.removeValue(forKey: slug)?.view?.removeFromSuperview()
             }
             let side: CGFloat = 32.0
-            for (index, record) in pinned.enumerated() {
-                let slug = record.gift.slug.lowercased()
+            for (index, gift) in pinned.enumerated() {
+                let slug = gift.slug.lowercased()
                 let item: ComponentView<Empty>
                 if let current = self.nexgramPinnedViews[slug] { item = current }
                 else { item = ComponentView<Empty>(); self.nexgramPinnedViews[slug] = item }
                 let _ = item.update(transition: .immediate, component: AnyComponent(GiftItemComponent(
                     context: component.context, style: .glass, theme: theme, strings: strings,
-                    subject: .uniqueGift(gift: record.gift, price: nil), ribbon: nil,
+                    subject: .uniqueGift(gift: gift, price: nil), ribbon: nil,
                     isSelected: false, mode: .grid, selectionStyle: .inner, action: {}
                 )), environment: {}, containerSize: CGSize(width: side, height: side))
                 if let view = item.view {
@@ -335,12 +341,15 @@ final class QrStudioScreenComponent: Component {
                     return
                 }
                 var gifts: [QrStudioGift] = []
+                var pinned: [StarGift.UniqueGift] = []
                 for item in state.filteredGifts {
                     guard case let .unique(gift) = item.gift, let studioGift = qrStudioGift(gift, reference: item.reference) else {
                         continue
                     }
                     gifts.append(studioGift)
+                    if item.pinnedToTop && item.savedToProfile { pinned.append(gift) }
                 }
+                self.serverPinnedGifts = pinned
                 guard case .ready = state.dataState else {
                     return
                 }
