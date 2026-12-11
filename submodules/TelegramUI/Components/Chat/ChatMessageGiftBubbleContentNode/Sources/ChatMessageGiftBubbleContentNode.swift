@@ -293,12 +293,14 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
     }
     
     deinit {
+        NotificationCenter.default.removeObserver(self)
         self.fetchDisposable.dispose()
         self.currentProgressDisposable?.dispose()
     }
     
     override public func didLoad() {
         super.didLoad()
+        NotificationCenter.default.addObserver(self, selector: #selector(self.nexgramAppearanceChanged(_:)), name: nexgramGiftAppearanceChangedNotification, object: nil)
         
         self.maskView = UIImageView()
         
@@ -310,6 +312,37 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
         self.maskView?.addSubview(maskOverlayView)
     }
     
+    @objc private func nexgramAppearanceChanged(_ notification: Notification) {
+        guard let item = self.item, (notification.object as? NSNumber)?.int64Value == item.context.account.peerId.toInt64() else { return }
+        item.controllerInteraction.requestMessageUpdate(item.message.id, false, nil)
+    }
+
+    private func nexgramAppearance(for item: ChatMessageBubbleContentItem) -> StarGift.UniqueGift? {
+        guard item.message.forwardInfo == nil,
+              item.message.id.peerId.namespace != Namespaces.Peer.CloudChannel,
+              item.message.effectivelyIncoming(item.context.account.peerId),
+              !item.presentationData.isPreview else { return nil }
+        for media in item.message.media {
+            guard let action = media as? TelegramMediaAction else { continue }
+            if case let .starGift(gift, _, _, _, _, _, _, _, _, _, _, _, _, channelPeerId, _, _, _, _, _, _, toPeerId, _) = action.action,
+               channelPeerId == nil,
+               (toPeerId == nil || toPeerId == item.context.account.peerId),
+               case let .generic(original) = gift {
+                return nexgramGiftAppearanceSnapshot(accountId: item.context.account.peerId.toInt64(), sourceGiftId: original.id, isIncoming: true)
+            }
+        }
+        return nil
+    }
+
+    private func nexgramOpenAppearance(_ item: ChatMessageBubbleContentItem, gift: StarGift.UniqueGift) {
+        guard let navigation = item.controllerInteraction.navigationController() else { return }
+        let card = NexgramChatGiftAppearanceCard(context: item.context, gift: gift) { [weak self] in
+            guard let self, let current = self.item else { return }
+            let _ = current.controllerInteraction.openMessage(current.message, OpenMessageParams(mode: .default, progress: self.makeProgress()))
+        }
+        navigation.present(UINavigationController(rootViewController: card), animated: true)
+    }
+
     @objc private func creatorButtonPressed() {
         guard let item = self.item else {
             return
@@ -339,7 +372,11 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
         guard let item = self.item else {
             return
         }
-        let _ = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default, progress: self.makeProgress()))
+        if let appearance = self.nexgramAppearance(for: item) {
+            self.nexgramOpenAppearance(item, gift: appearance)
+        } else {
+            let _ = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default, progress: self.makeProgress()))
+        }
     }
     
     private func expandPressed() {
@@ -563,6 +600,7 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
                 var animationFile: TelegramMediaFile?
                 var stickerPackAnimation: (reference: StickerPackReference, sourceId: String, file: TelegramMediaFile)?
                 var uniqueGift: StarGift.UniqueGift?
+                var isNexgramAppearance = false
                 var title = item.presentationData.strings.Notification_PremiumGift_Title
                 var text = ""
                 var subtitleColor = primaryTextColor
@@ -831,6 +869,31 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
                                         buttonTitle = ""
                                     } else {
                                         buttonTitle = item.presentationData.strings.Notification_StarGift_View
+                                    }
+                                }
+                                if let appearance = self?.nexgramAppearance(for: item) {
+                                    isNexgramAppearance = true
+                                    giftMessageText = giftText
+                                    giftMessageEntities = giftEntities
+                                    giftMessagePeer = senderPeerId.flatMap { item.message.peers[$0] }.flatMap { EnginePeer($0) } ?? item.message.author.flatMap { EnginePeer($0) }
+                                    text = "**\(appearance.title) #\(formatCollectibleNumber(appearance.number, dateTimeFormat: item.presentationData.dateTimeFormat))**"
+                                    entities = []
+                                    ribbonTitle = item.presentationData.strings.Notification_StarGift_Gift
+                                    buttonTitle = item.presentationData.strings.Notification_StarGift_View
+                                    buttonIcon = nil
+                                    creatorButtonTitle = ""
+                                    for attribute in appearance.attributes {
+                                        switch attribute {
+                                        case let .model(_, file, _, _): animationFile = file
+                                        case let .backdrop(_, _, innerColor, outerColor, patternColor, _, _):
+                                            uniqueBackgroundColor = UIColor(rgb: UInt32(bitPattern: outerColor))
+                                            uniqueSecondBackgroundColor = UIColor(rgb: UInt32(bitPattern: innerColor))
+                                            uniquePatternColor = UIColor(rgb: UInt32(bitPattern: patternColor))
+                                            primaryTextColor = UIColor(rgb: 0xffffff)
+                                            subtitleColor = UIColor(rgb: UInt32(bitPattern: innerColor)).withMultiplied(hue: 1.0, saturation: 1.02, brightness: 1.25).mixedWith(UIColor.white, alpha: 0.3)
+                                        case let .pattern(_, file, _): uniquePatternFile = file
+                                        default: break
+                                        }
                                     }
                                 }
                             }
@@ -1305,7 +1368,11 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
                                     if isStickerPackAnimation, let stickerPackAnimation {
                                         strongSelf.fetchDisposable.set(freeMediaFileResourceInteractiveFetched(postbox: item.context.account.postbox, userLocation: .other, fileReference: .stickerPack(stickerPack: stickerPackAnimation.reference, media: file), resource: file.resource).start())
                                     } else {
-                                        strongSelf.fetchDisposable.set(freeMediaFileResourceInteractiveFetched(postbox: item.context.account.postbox, userLocation: .other, fileReference: .message(message: MessageReference(item.message), media: file), resource: file.resource).start())
+                                        if isNexgramAppearance {
+                                            strongSelf.fetchDisposable.set(freeMediaFileResourceInteractiveFetched(postbox: item.context.account.postbox, userLocation: .other, fileReference: .standalone(media: file), resource: file.resource).start())
+                                        } else {
+                                            strongSelf.fetchDisposable.set(freeMediaFileResourceInteractiveFetched(postbox: item.context.account.postbox, userLocation: .other, fileReference: .message(message: MessageReference(item.message), media: file), resource: file.resource).start())
+                                        }
                                     }
                                     
                                     if let immediateThumbnailData = file.immediateThumbnailData {
@@ -1767,6 +1834,8 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
                                     }
                                     backgroundView.frame = CGRect(origin: .zero, size: patternSize).offsetBy(dx: mediaBackgroundFrame.minX + patternInset, dy: mediaBackgroundFrame.minY + patternInset)
                                 }
+                            } else {
+                                strongSelf.patternView.view?.removeFromSuperview()
                             }
                             
                             if let uniqueGift {
@@ -1953,8 +2022,14 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
         } else if self.item?.attributes.isGiftMessageComposerPreview == true {
             return ChatMessageBubbleContentTapAction(content: .ignore)
         } else if let backgroundNode = self.backgroundNode, backgroundNode.frame.contains(point) {
+            if let item = self.item, self.nexgramAppearance(for: item) != nil {
+                return ChatMessageBubbleContentTapAction(content: .custom({ [weak self] in self?.buttonPressed() }))
+            }
             return ChatMessageBubbleContentTapAction(content: .openMessage)
         } else if self.mediaBackgroundContent?.frame.contains(point) == true {
+            if let item = self.item, self.nexgramAppearance(for: item) != nil {
+                return ChatMessageBubbleContentTapAction(content: .custom({ [weak self] in self?.buttonPressed() }))
+            }
             return ChatMessageBubbleContentTapAction(content: .openMessage)
         } else {
             return ChatMessageBubbleContentTapAction(content: .none)

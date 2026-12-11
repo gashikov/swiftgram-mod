@@ -288,7 +288,7 @@ public func nexgramClearLocalGifts(account: Account) -> Signal<Never, NoError> {
     } |> ignoreValues
 }
 
-// DRAFT ONLY: Rule storage is not connected to chat rendering or any UI.
+// Local-only rules. The source message and Telegram ownership are never changed.
 // The original TelegramMediaAction must remain untouched; callers may use a
 // matching rule solely while drawing an incoming message.
 public struct NexgramGiftAppearanceRule: Codable, Equatable {
@@ -356,6 +356,19 @@ public func nexgramSetGiftAppearanceRule(account: Account, rule: NexgramGiftAppe
     }
 }
 
+/// Replace a rule and its source ID atomically; never replace a second rule.
+public func nexgramReplaceGiftAppearanceRule(account: Account, previousSourceGiftId: Int64, rule: NexgramGiftAppearanceRule) -> Signal<Bool, NoError> {
+    guard rule.sourceGiftId != 0, nexgramLocalGiftSlug(from: rule.appearance.slug) != nil else { return .single(false) }
+    return account.postbox.transaction { _ -> Bool in
+        let accountId = account.peerId.toInt64()
+        guard var rules = nexgramReadGiftAppearanceRules(accountId: accountId),
+              let index = rules.firstIndex(where: { $0.sourceGiftId == previousSourceGiftId }) else { return false }
+        guard !rules.enumerated().contains(where: { $0.offset != index && $0.element.sourceGiftId == rule.sourceGiftId }) else { return false }
+        rules[index] = rule
+        return nexgramWriteGiftAppearanceRules(accountId: accountId, rules: rules)
+    }
+}
+
 public func nexgramRemoveGiftAppearanceRule(account: Account, sourceGiftId: Int64) -> Signal<Bool, NoError> {
     return account.postbox.transaction { _ -> Bool in
         let accountId = account.peerId.toInt64()
@@ -370,3 +383,11 @@ public func nexgramGiftAppearance(rules: [NexgramGiftAppearanceRule], sourceGift
     guard isIncoming else { return nil }
     return rules.first(where: { $0.enabled && $0.sourceGiftId == sourceGiftId })?.appearance
 }
+
+/// Synchronous snapshot for layout only. Updates still go through account transactions.
+public func nexgramGiftAppearanceSnapshot(accountId: Int64, sourceGiftId: Int64, isIncoming: Bool) -> StarGift.UniqueGift? {
+    guard isIncoming, let rules = nexgramReadGiftAppearanceRules(accountId: accountId) else { return nil }
+    return nexgramGiftAppearance(rules: rules, sourceGiftId: sourceGiftId, isIncoming: true)
+}
+
+public let nexgramGiftAppearanceChangedNotification = SGSimpleSettings.nexgramGiftAppearanceRulesChanged

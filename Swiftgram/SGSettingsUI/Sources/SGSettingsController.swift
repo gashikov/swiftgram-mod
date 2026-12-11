@@ -158,6 +158,7 @@ private enum SGDisclosureLink: String {
     case languageSettings
     case localPhoneNumber
     case nexgramCollection
+    case nexgramGiftAppearance
     case nexgramStatistics
     case nexgramLogo
     case resetLocalProfile
@@ -196,6 +197,7 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     let ru = lang.lowercased().hasPrefix("ru")
     entries.append(.header(id: id.count, section: .modGifts, text: ru ? "Подарки" : "Gifts", badge: nil))
     entries.append(.disclosure(id: id.count, section: .modGifts, link: .nexgramCollection, text: ru ? "NFT-подарки" : "NFT gifts"))
+    entries.append(.disclosure(id: id.count, section: .modGifts, link: .nexgramGiftAppearance, text: ru ? "Как показывать подарки в чате" : "Gift appearance in chats"))
     entries.append(.disclosure(id: id.count, section: .modGifts, link: .nexgramCollection, text: ru ? "Коллекционные @имена" : "Collectible usernames"))
     entries.append(.header(id: id.count, section: .modPersonalization, text: ru ? "Персонализация" : "Personalization", badge: nil))
     entries.append(.disclosure(id: id.count, section: .modPersonalization, link: .localPhoneNumber, text: ru ? "Локальный номер +888" : "Local +888 number"))
@@ -239,6 +241,7 @@ public func sgSettingsController(context: AccountContext, openStatistics: (() ->
     var pushControllerImpl: ((ViewController) -> Void)?
     var presentLocalPhoneInput: (() -> Void)?
     var presentNexgramCollection: (() -> Void)?
+    var presentNexgramGiftAppearance: (() -> Void)?
     var presentNexgramLogo: (() -> Void)?
 //    var getRootControllerImpl: (() -> UIViewController?)?
 //    var getNavigationControllerImpl: (() -> NavigationController?)?
@@ -676,6 +679,8 @@ public func sgSettingsController(context: AccountContext, openStatistics: (() ->
             // MARK: Swiftgram Mod
             case .nexgramCollection:
                 presentNexgramCollection?()
+            case .nexgramGiftAppearance:
+                presentNexgramGiftAppearance?()
             case .nexgramStatistics:
                 if let openStatistics { openStatistics() } else { pushControllerImpl?(nexgramLocalStatisticsController(context: context)) }
             case .nexgramLogo:
@@ -786,6 +791,10 @@ public func sgSettingsController(context: AccountContext, openStatistics: (() ->
     presentNexgramCollection = { [weak controller, weak context] in
         guard let controller, let context else { return }
         controller.present(UINavigationController(rootViewController: NexgramCollectionController(context: context, openGift: openGift)), animated: true)
+    }
+    presentNexgramGiftAppearance = { [weak controller, weak context] in
+        guard let controller, let context else { return }
+        controller.present(UINavigationController(rootViewController: NexgramGiftAppearanceController(context: context)), animated: true)
     }
     presentLocalPhoneInput = { [weak controller, weak context] in
         guard let controller, let context else { return }
