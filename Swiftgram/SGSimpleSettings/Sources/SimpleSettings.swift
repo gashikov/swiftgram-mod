@@ -681,6 +681,30 @@ public class SGSimpleSettings {
         return "nexgram.localAppearance.\(accountId).\(field)"
     }
 
+    // Internal draft: local chat appearance rules, scoped to the account.
+    // No Telegram account or payment data is changed by these methods.
+    public static let nexgramGiftAppearanceRulesChanged = Notification.Name("SGNexgramGiftAppearanceRulesChanged")
+
+    public func nexgramGiftAppearanceRulesData(accountId: Int64) -> Data? {
+        return UserDefaults.standard.data(forKey: localAppearanceKey("giftAppearanceRulesV1", accountId: accountId))
+    }
+
+    public func setNexgramGiftAppearanceRulesData(_ data: Data, accountId: Int64) -> Bool {
+        let defaults = UserDefaults.standard
+        let key = localAppearanceKey("giftAppearanceRulesV1", accountId: accountId)
+        let oldValue = defaults.data(forKey: key)
+        defaults.set(data, forKey: key)
+        guard defaults.synchronize(), defaults.data(forKey: key) == data else {
+            if let oldValue { defaults.set(oldValue, forKey: key) } else { defaults.removeObject(forKey: key) }
+            _ = defaults.synchronize()
+            return false
+        }
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: SGSimpleSettings.nexgramGiftAppearanceRulesChanged, object: NSNumber(value: accountId))
+        }
+        return true
+    }
+
     /// Opaque local collection envelope. Callers serialize updates per account.
     public static let nexgramLocalGiftsChanged = Notification.Name("SGNexgramLocalGiftsChanged")
 

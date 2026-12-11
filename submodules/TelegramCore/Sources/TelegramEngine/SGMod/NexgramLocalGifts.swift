@@ -287,3 +287,86 @@ public func nexgramClearLocalGifts(account: Account) -> Signal<Never, NoError> {
         let _ = nexgramWriteLocalGiftStore(accountId: accountId, records: [])
     } |> ignoreValues
 }
+
+// DRAFT ONLY: Rule storage is not connected to chat rendering or any UI.
+// The original TelegramMediaAction must remain untouched; callers may use a
+// matching rule solely while drawing an incoming message.
+public struct NexgramGiftAppearanceRule: Codable, Equatable {
+    public let sourceGiftId: Int64
+    public let appearance: StarGift.UniqueGift
+    public let enabled: Bool
+
+    public init(sourceGiftId: Int64, appearance: StarGift.UniqueGift, enabled: Bool) {
+        self.sourceGiftId = sourceGiftId
+        self.appearance = appearance
+        self.enabled = enabled
+    }
+}
+
+private struct NexgramGiftAppearanceStore: Codable {
+    let version: Int
+    var rules: [NexgramGiftAppearanceRule]
+}
+
+private let nexgramGiftAppearanceRulesLimit = 256
+
+// nil means unreadable/corrupt, not an empty list: do not silently overwrite it.
+private func nexgramReadGiftAppearanceRules(accountId: Int64) -> [NexgramGiftAppearanceRule]? {
+    guard let data = SGSimpleSettings.shared.nexgramGiftAppearanceRulesData(accountId: accountId) else {
+        return []
+    }
+    guard let store = try? JSONDecoder().decode(NexgramGiftAppearanceStore.self, from: data),
+          store.version == 1, store.rules.count <= nexgramGiftAppearanceRulesLimit else { return nil }
+    var ids = Set<Int64>()
+    for rule in store.rules {
+        guard rule.sourceGiftId != 0, ids.insert(rule.sourceGiftId).inserted,
+              nexgramLocalGiftSlug(from: rule.appearance.slug) != nil else { return nil }
+    }
+    return store.rules
+}
+
+private func nexgramWriteGiftAppearanceRules(accountId: Int64, rules: [NexgramGiftAppearanceRule]) -> Bool {
+    let store = NexgramGiftAppearanceStore(version: 1, rules: rules)
+    guard let data = try? JSONEncoder().encode(store),
+          let verified = try? JSONDecoder().decode(NexgramGiftAppearanceStore.self, from: data),
+          verified.version == 1, verified.rules == rules else { return false }
+    return SGSimpleSettings.shared.setNexgramGiftAppearanceRulesData(data, accountId: accountId)
+}
+
+/// Read an account's rules. nil reports corrupt/unreadable storage.
+public func nexgramGiftAppearanceRules(account: Account) -> Signal<[NexgramGiftAppearanceRule]?, NoError> {
+    return account.postbox.transaction { _ in
+        nexgramReadGiftAppearanceRules(accountId: account.peerId.toInt64())
+    }
+}
+
+/// Add or replace one rule per original gift ID. Serialized via this account's Postbox.
+public func nexgramSetGiftAppearanceRule(account: Account, rule: NexgramGiftAppearanceRule) -> Signal<Bool, NoError> {
+    guard rule.sourceGiftId != 0, nexgramLocalGiftSlug(from: rule.appearance.slug) != nil else { return .single(false) }
+    return account.postbox.transaction { _ -> Bool in
+        let accountId = account.peerId.toInt64()
+        guard var rules = nexgramReadGiftAppearanceRules(accountId: accountId) else { return false }
+        if let index = rules.firstIndex(where: { $0.sourceGiftId == rule.sourceGiftId }) {
+            rules[index] = rule
+        } else {
+            guard rules.count < nexgramGiftAppearanceRulesLimit else { return false }
+            rules.append(rule)
+        }
+        return nexgramWriteGiftAppearanceRules(accountId: accountId, rules: rules)
+    }
+}
+
+public func nexgramRemoveGiftAppearanceRule(account: Account, sourceGiftId: Int64) -> Signal<Bool, NoError> {
+    return account.postbox.transaction { _ -> Bool in
+        let accountId = account.peerId.toInt64()
+        guard var rules = nexgramReadGiftAppearanceRules(accountId: accountId) else { return false }
+        rules.removeAll(where: { $0.sourceGiftId == sourceGiftId })
+        return nexgramWriteGiftAppearanceRules(accountId: accountId, rules: rules)
+    }
+}
+
+/// Pure selection helper: never match by price, emoji or title, or for outgoing gifts.
+public func nexgramGiftAppearance(rules: [NexgramGiftAppearanceRule], sourceGiftId: Int64, isIncoming: Bool) -> StarGift.UniqueGift? {
+    guard isIncoming else { return nil }
+    return rules.first(where: { $0.enabled && $0.sourceGiftId == sourceGiftId })?.appearance
+}
