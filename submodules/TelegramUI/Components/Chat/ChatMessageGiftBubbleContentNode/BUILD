@@ -36,6 +36,7 @@ swift_library(
         "//submodules/InvisibleInkDustNode",
         "//submodules/TelegramUI/Components/PeerInfo/PeerInfoCoverComponent",
         "//submodules/TelegramUI/Components/Gifts/GiftItemComponent",
+        "//submodules/TelegramUI/Components/Gifts/GiftViewScreen",
         "//submodules/TextSelectionNode",
     ],
     visibility = [

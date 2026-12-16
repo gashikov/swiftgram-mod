@@ -27,6 +27,7 @@ import TextNodeWithEntities
 import InvisibleInkDustNode
 import PeerInfoCoverComponent
 import GiftItemComponent
+import GiftViewScreen
 import TextSelectionNode
 
 private func attributedServiceMessageString(theme: ChatPresentationThemeData, strings: PresentationStrings, nameDisplayOrder: PresentationPersonNameOrder, dateTimeFormat: PresentationDateTimeFormat, message: EngineMessage, accountPeerId: EnginePeer.Id) -> NSAttributedString? {
@@ -335,12 +336,18 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
     }
 
     private func nexgramOpenAppearance(_ item: ChatMessageBubbleContentItem, gift: StarGift.UniqueGift) {
-        guard let navigation = item.controllerInteraction.navigationController() else { return }
-        let card = NexgramChatGiftAppearanceCard(context: item.context, gift: gift) { [weak self] in
-            guard let self, let current = self.item else { return }
-            let _ = current.controllerInteraction.openMessage(current.message, OpenMessageParams(mode: .default, progress: self.makeProgress()))
-        }
-        navigation.present(UINavigationController(rootViewController: card), animated: true)
+        let message = EngineMessage(item.message)
+        let expectedMessageId = item.message.id
+        let strings = item.presentationData.strings
+        let ru = strings.baseLanguageCode.lowercased().hasPrefix("ru")
+        let action = GiftViewScreen.CustomAction(title: ru ? "Показать оригинал" : "Show original", action: { [weak self] in
+            Queue.mainQueue().after(0.4) { [weak self] in
+                guard let self, let current = self.item, current.message.id == expectedMessageId else { return }
+                let _ = current.controllerInteraction.openMessage(current.message, OpenMessageParams(mode: .default, progress: self.makeProgress()))
+            }
+        })
+        let preview = GiftViewScreen(context: item.context, subject: .localGift(gift, message), customAction: action)
+        item.controllerInteraction.presentController(preview, nil)
     }
 
     @objc private func creatorButtonPressed() {
@@ -873,6 +880,15 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
                                 }
                                 if let appearance = self?.nexgramAppearance(for: item) {
                                     isNexgramAppearance = true
+                                    // Format just this local bubble as Telegram's incoming collectible transfer.
+                                    let sender = senderPeerId.flatMap { item.message.peers[$0] }.flatMap { EnginePeer($0) } ?? item.message.author.flatMap { EnginePeer($0) }
+                                    let senderName = sender?.compactDisplayTitle ?? item.presentationData.strings.Gift_View_Unknown_Title
+                                    let body = MarkdownAttributeSet(font: Font.regular(13.0), textColor: primaryTextColor, additionalAttributes: [:])
+                                    var senderAttributes: [Int: MarkdownAttributeSet] = [:]
+                                    if let sender {
+                                        senderAttributes[0] = MarkdownAttributeSet(font: Font.bold(13.0), textColor: primaryTextColor, additionalAttributes: [TelegramTextAttributes.PeerMention: TelegramPeerMention(peerId: sender.id, mention: "")])
+                                    }
+                                    attributedString = addAttributesToStringWithRanges(item.presentationData.strings.Notification_StarsGift_Transfer(senderName)._tuple, body: body, argumentAttributes: senderAttributes)
                                     giftMessageText = giftText
                                     giftMessageEntities = giftEntities
                                     giftMessagePeer = senderPeerId.flatMap { item.message.peers[$0] }.flatMap { EnginePeer($0) } ?? item.message.author.flatMap { EnginePeer($0) }

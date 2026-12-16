@@ -797,7 +797,7 @@ private final class GiftViewSheetContent: CombinedComponent {
 
         private func openLocalSale() {
             guard let controller = self.getController() as? GiftViewScreen,
-                  case let .localGift(gift) = self.subject else { return }
+                  case let .localGift(gift, _) = self.subject else { return }
             let context = self.context
             // Only the transient screen copy is changed; the stored NFT is untouched.
             let priceGift = gift.withResellAmounts(nil).withResellForTonOnly(true)
@@ -3401,7 +3401,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             let subject = state.subject
 
             let canCopyGiftMessageText: Bool
-            if case let .message(message) = subject {
+            if let message = subject.sourceMessage {
                 canCopyGiftMessageText = !message._asMessage().isCopyProtected()
             } else {
                 canCopyGiftMessageText = true
@@ -3565,7 +3565,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             } else {
                 giftMessagePeer = nil
             }
-            let hasGiftMessage = uniqueGift != nil && (giftMessageNameHidden || giftMessagePeer != nil) && giftMessageText?.isEmpty == false
+            let hasGiftMessage = uniqueGift != nil && (subject.isChatAppearance || giftMessageNameHidden || giftMessagePeer != nil) && giftMessageText?.isEmpty == false
 
             var showUpgradePreview = false
             if state.inUpgradePreview, let _ = state.upgradePreview {
@@ -3598,7 +3598,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 let giftMessageAttributedText: NSAttributedString
                 if let giftMessageEntities, !giftMessageEntities.isEmpty {
                     let sourceMessage: EngineRawMessage?
-                    if case let .message(message) = subject {
+                    if let message = subject.sourceMessage {
                         sourceMessage = message._asMessage()
                     } else {
                         sourceMessage = nil
@@ -3656,7 +3656,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             }
                                     
             var originY: CGFloat = 0.0
-            let displaysHeaderButtons = state.isLocalPreview || isMyOwnedUniqueGift || isMyHostedUniqueGift || isMyWalletGift || isChannelGift
+            let displaysHeaderButtons = !subject.isChatAppearance && (state.isLocalPreview || isMyOwnedUniqueGift || isMyHostedUniqueGift || isMyWalletGift || isChannelGift)
             let headerButtonHeight: CGFloat = 58.0
             let headerButtonsBottomInset: CGFloat = 16.0
                         
@@ -4830,7 +4830,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     if let uniqueGift {
                         // Display the local collection's account only in this preview;
                         // never modify the stored or server-side NFT owner.
-                        let displayOwner: StarGift.UniqueGift.Owner? = state.isLocalPreview ? .peerId(component.context.account.peerId) : uniqueGift.owner
+                        let displayOwner: StarGift.UniqueGift.Owner? = subject.isChatAppearance ? uniqueGift.owner : (state.isLocalPreview ? .peerId(component.context.account.peerId) : uniqueGift.owner)
                         switch displayOwner {
                         case let .peerId(peerId):
                             if let peer = state.peerMap[peerId] {
@@ -4882,7 +4882,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                                                         )
                                                     ),
                                                     action: { [weak state] in
-                                                        if state?.isLocalPreview == true {
+                                                        if state?.isLocalPreview == true && state?.subject.isChatAppearance == false {
                                                             state?.openLocalCollectionOwner(peer)
                                                         } else {
                                                             state?.openPeer(peer)
@@ -4919,7 +4919,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                                             )
                                         ),
                                         action: { [weak state] in
-                                            if state?.isLocalPreview == true {
+                                            if state?.isLocalPreview == true && state?.subject.isChatAppearance == false {
                                                 state?.openLocalCollectionOwner(peer)
                                             } else {
                                                 state?.openPeer(peer)
@@ -5768,7 +5768,10 @@ private final class GiftViewSheetContent: CombinedComponent {
                 var addressToOpen: String?
                 var toggledSavedToProfile = !savedToProfile
                 var descriptionText: String
-                if isChatTheme {
+                if subject.isChatAppearance {
+                    let ru = strings.baseLanguageCode.lowercased().hasPrefix("ru")
+                    descriptionText = ru ? "Только оформление. Настоящий подарок и его владелец не изменены." : "Appearance only. The actual gift and its owner are unchanged."
+                } else if isChatTheme {
                     descriptionText = strings.Gift_View_OpenChatTheme
                 } else if let uniqueGift, selling {
                     let ownerName: String
@@ -5882,7 +5885,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                         action: { [weak state] in
                             if let state {
                                 customAction.action()
-                                if !state.isLocalPreview { state.dismiss(animated: true) }
+                                if !state.isLocalPreview || state.subject.isChatAppearance { state.dismiss(animated: true) }
                             }
                         })
             } else if state.canSkip {
@@ -7034,7 +7037,7 @@ public class GiftViewScreen: ViewControllerComponentContainer {
         case message(EngineMessage)
         case uniqueGift(StarGift.UniqueGift, EnginePeer.Id?)
         /// A local preview, not an assertion of Telegram ownership.
-        case localGift(StarGift.UniqueGift)
+        case localGift(StarGift.UniqueGift, EngineMessage?)
         case profileGift(EnginePeer.Id, ProfileGiftsContext.State.StarGift)
         case soldOutGift(StarGift.Gift)
         case upgradePreview(StarGift.Gift, [StarGift.UniqueGift.Attribute], String)
@@ -7043,6 +7046,19 @@ public class GiftViewScreen: ViewControllerComponentContainer {
         var isLocalPreview: Bool {
             if case .localGift = self { return true }
             return false
+        }
+
+        var isChatAppearance: Bool {
+            if case .localGift(_, .some) = self { return true }
+            return false
+        }
+
+        var sourceMessage: EngineMessage? {
+            switch self {
+            case let .message(message): return message
+            case let .localGift(_, message): return message
+            default: return nil
+            }
         }
 
         var messageGiftSenderPeerId: EnginePeer.Id? {
@@ -7148,7 +7164,10 @@ public class GiftViewScreen: ViewControllerComponentContainer {
                 }
             case let .uniqueGift(gift, _):
                 return (nil, nil, nil, nil, nil, nil, false, .unique(gift), 0, nil, nil, nil, false, false, nil, false, false, false, false, nil, nil, gift.resellAmounts, nil, nil, nil, nil, nil, false, nil, nil, gift.number, nil)
-            case let .localGift(gift):
+            case let .localGift(gift, message):
+                if let message, let original = Subject.message(message).arguments {
+                    return (original.peerId, original.nameHidden ? nil : original.fromPeerId, original.fromPeerName, original.fromPeerCompactName, original.messageId, nil, true, .unique(gift), original.date, nil, original.text, original.entities, original.nameHidden, false, nil, false, false, false, false, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, gift.number, nil)
+                }
                 return (nil, nil, nil, nil, nil, nil, false, .unique(gift), 0, nil, nil, nil, false, false, nil, false, false, false, false, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, gift.number, nil)
             case let .profileGift(peerId, gift):
                 var messageId: EngineMessage.Id?
@@ -7918,7 +7937,7 @@ private extension StarGiftReference {
 
 /// Native sheet for a stored viewing record. None of these actions mutate ownership.
 public func nexgramLocalGiftViewScreen(context: AccountContext, record: NexgramLocalGift, presentingController: ViewController? = nil) -> GiftViewScreen {
-    let screen = GiftViewScreen(context: context, subject: .localGift(record.gift))
+    let screen = GiftViewScreen(context: context, subject: .localGift(record.gift, nil))
     screen.localRecord = record
     screen.openLocalCollectionOwner = { [weak screen, weak presentingController] peer in
         guard let presentingController else { return }
